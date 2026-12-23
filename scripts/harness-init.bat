@@ -1,0 +1,28 @@
+@echo off
+setlocal
+
+:: harness-init Windows 启动器
+:: 自动查找 Git Bash 或 WSL 来运行对应的 .sh 脚本
+
+set "SCRIPT_DIR=%~dp0"
+set "SCRIPT_NAME=%~n0"
+
+:: 1) 尝试 Git Bash（Git for Windows 自带）
+where bash >nul 2>&1
+if %ERRORLEVEL% equ 0 (
+    bash "%SCRIPT_DIR%%SCRIPT_NAME%.sh" %*
+    exit /b %ERRORLEVEL%
+)
+
+:: 2) 尝试 WSL
+where wsl >nul 2>&1
+if %ERRORLEVEL% equ 0 (
+    wsl bash "%SCRIPT_DIR%%SCRIPT_NAME%.sh" %*
+    exit /b %ERRORLEVEL%
+)
+
+:: 3) 都不行
+echo [harness-init] 未找到 bash 环境。请安装以下任一工具：
+echo   - Git for Windows: https://git-scm.com （推荐，安装即用）
+echo   - WSL: 在 PowerShell 管理员模式下运行 wsl --install
+exit /b 1
