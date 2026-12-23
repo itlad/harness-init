@@ -1,0 +1,117 @@
+name: Release
+
+# 当推送符合语义化版本的 tag 时自动触发
+# 支持 v1.0.0 / v1.0.0-alpha.1 / v1.0.0-beta.1 等格式
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+*'
+
+# 确保 Release 操作有写入权限
+permissions:
+  contents: write
+
+jobs:
+  create-release:
+    name: Create GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout 代码
+        uses: actions/checkout@v4
+
+      - name: 解析 Tag 信息
+        id: tag
+        run: |
+          TAG_NAME="${GITHUB_REF#refs/tags/}"
+          echo "name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+
+          # 尝试从 annotated tag 获取 message
+          TAG_MSG=$(git tag -l --format='%(contents)' "${TAG_NAME}" 2>/dev/null || true)
+
+          if [ -n "${TAG_MSG}" ]; then
+            # 将 tag message 写入文件（处理多行文本）
+            echo "${TAG_MSG}" > /tmp/tag-body.md
+            echo "has_tag_message=true" >> "$GITHUB_OUTPUT"
+            echo "body_file=/tmp/tag-body.md" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_tag_message=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 检测版本类型 (stable / prerelease)
+        id: version
+        run: |
+          TAG_NAME="${{ steps.tag.outputs.name }}"
+          if echo "${TAG_NAME}" | grep -qiE '(alpha|beta|rc|preview|dev|pre)'; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 生成变更日志 (从 Conventional Commits)
+        id: changelog
+        run: |
+          TAG_NAME="${{ steps.tag.outputs.name }}"
+
+          # 找到上一个 tag，如果没有则取第一个 commit
+          PREV_TAG=$(git tag --sort=-v:refname | grep -A1 "^${TAG_NAME}$" | tail -1 || true)
+
+          if [ -n "${PREV_TAG}" ] && [ "${PREV_TAG}" != "${TAG_NAME}" ]; then
+            RANGE="${PREV_TAG}..${TAG_NAME}"
+            CMP_LINK="**Full Changelog**: https://github.com/${GITHUB_REPOSITORY}/compare/${PREV_TAG}...${TAG_NAME}"
+          else
+            # 第一个 tag：取所有 commit
+            FIRST_COMMIT=$(git rev-list --max-parents=0 HEAD)
+            RANGE="${FIRST_COMMIT}..${TAG_NAME}"
+            CMP_LINK=""
+          fi
+
+          {
+            echo "## 变更日志"
+            echo ""
+
+            # Features
+            FEATURES=$(git log "${RANGE}" --pretty=format:"- %s (%h)" --grep="^feat" 2>/dev/null || true)
+            if [ -n "${FEATURES}" ]; then
+              echo "### 🚀 新功能"
+              echo "${FEATURES}"
+              echo ""
+            fi
+
+            # Fixes
+            FIXES=$(git log "${RANGE}" --pretty=format:"- %s (%h)" --grep="^fix" 2>/dev/null || true)
+            if [ -n "${FIXES}" ]; then
+              echo "### 🐛 修复"
+              echo "${FIXES}"
+              echo ""
+            fi
+
+            # Other (docs, chore, refactor, style, test, ci, build, perf)
+            OTHER=$(git log "${RANGE}" --pretty=format:"- %s (%h)" \
+              --grep="^docs" --grep="^chore" --grep="^refactor" \
+              --grep="^style" --grep="^test" --grep="^ci" \
+              --grep="^build" --grep="^perf" --regexp-ignore-case 2>/dev/null || true)
+            if [ -n "${OTHER}" ]; then
+              echo "### 🔧 其他变更"
+              echo "${OTHER}"
+              echo ""
+            fi
+
+            if [ -n "${CMP_LINK}" ]; then
+              echo "${CMP_LINK}"
+            fi
+          } > /tmp/changelog.md
+
+          echo "changelog_file=/tmp/changelog.md" >> "$GITHUB_OUTPUT"
+
+      - name: 创建 GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: '${{ steps.tag.outputs.name }}'
+          tag_name: '${{ steps.tag.outputs.name }}'
+          prerelease: ${{ steps.version.outputs.prerelease }}
+          # 优先用 annotated tag 的 message，否则用自动生成的变更日志
+          body_path: '${{ steps.tag.outputs.has_tag_message == ''true'' && steps.tag.outputs.body_file || steps.changelog.outputs.changelog_file }}'
+          # 让 GitHub 追加自动生成的 release notes（新贡献者、first-time 等）
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
