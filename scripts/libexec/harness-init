@@ -1,34 +1,49 @@
 #!/usr/bin/env bash
-# harness-init 初始化脚本
-#
-# Harness Engineering 落地工具：为新项目快速部署「一套通用 .harness 规范 + AI 入口文件」的 AI 工程化配置。
-# 思想：AI 是骏马，工程化的结构与约束是缰绳——让 AI 后续按七阶段流程精确地处理需求，
-# 而非每次靠口头约定。
-#
-# 自包含：所有模板文件随 skill 一起分发在 assets/ 下，复制整个 harness-init 目录即可开箱使用，不依赖外部路径。
+# harness init —— 初始化 AI 工程化配置
+# 可独立执行：bash lib/harness-commands/init [选项]
+# 也可通过派发器：harness init [选项]
 #
 # 用法：
-#   bash harness-init.sh [<目标项目根>] [--single|--multi] [--agent <智能体>] [--list-agents] [--version]
+#   harness init [<目标项目根>] [--single|--multi] [--agent <智能体>] [--list-agents]
 #     不带 <目标项目根> 时默认以「当前目录」为目标项目根。
 #     --single  单 git 仓库（仓库内部按模块/分包组织）
 #     --multi   多 git 仓库（每仓库一个开发单元；可配合 --multi-depth 设置扫描深度）
-#     --multi-depth <N>  多仓库扫描的最大深度（默认 3，即 <根>/a/b/.git 可被检测到）
-#     不带形态参数则自动判断：目标下存在含 .git 的子目录 → multi，否则 single。
-#     --agent   指定目标 AI 智能体（用 --list-agents 查看全部 16 种）
-#               不带则自动检测当前环境。
+#     --multi-depth <N>  多仓库扫描的最大深度（默认 3）
+#     --agent   指定目标 AI 智能体（用 --list-agents 查看）
 #     --list-agents  列出支持的智能体及其入口文件。
-#     --version 输出版本号。
 # 幂等：重复执行只补齐缺失文件，不覆盖已存在内容。
 set -euo pipefail
 
-SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# 加载公共函数库
-source "${SELF_DIR}/lib/harness-common.sh"
+CMD_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${CMD_DIR}/../lib/harness-common.sh"
 
-TPL="${SELF_DIR}/../assets"                                   # 模板源（随 skill 自包含）
+# ── 帮助 ──
+if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
+  cat <<HELP
+harness init —— 初始化 AI 工程化配置
+
+用法: harness init [目标目录] [选项]
+
+选项:
+  --single            单仓库模式（仓库内多个模块/分包）
+  --multi             多仓库模式（每个仓库一个开发单元）
+  --multi-depth <N>   多仓库扫描深度（默认 3）
+  --agent <name>      指定 AI 智能体（用 --list-agents 查看）
+  --list-agents       列出所有支持的智能体
+
+示例:
+  harness init                              # 当前目录，自动检测
+  harness init ~/my-project --multi         # 指定目录，多仓库
+  harness init ~/my-project --agent cursor  # 指定智能体
+  harness init --list-agents                # 查看智能体列表
+HELP
+  exit 0
+fi
+
+TPL="${CMD_DIR}/../../assets"
 [ -d "$TPL/standards" ] || { echo "✗ assets/ 缺失：请完整复制 harness-init 目录（含 assets/）"; exit 1; }
 
-# ── 参数解析 ────────────────────────────────────────────────
+# ── 参数解析 ──
 MODE=""; TARGET=""; AGENT=""; MULTI_DEPTH=3
 for a in "$@"; do
   case "$a" in
@@ -36,20 +51,12 @@ for a in "$@"; do
     --multi)       MODE="multi"  ;;
     --list-agents) list_agents; exit 0 ;;
     --version)     print_version; exit 0 ;;
-    --multi-depth)
-      MULTI_DEPTH="__next_depth__"
-      ;;
-    --agent)
-      AGENT="__next__"
-      ;;
+    --multi-depth) MULTI_DEPTH="__next_depth__" ;;
+    --agent)       AGENT="__next__" ;;
     *)
-      if [ "$AGENT" = "__next__" ]; then
-        AGENT="$a"
-      elif [ "$MULTI_DEPTH" = "__next_depth__" ]; then
-        MULTI_DEPTH="$a"
-      else
-        TARGET="$a"
-      fi
+      if [ "$AGENT" = "__next__" ]; then AGENT="$a"
+      elif [ "$MULTI_DEPTH" = "__next_depth__" ]; then MULTI_DEPTH="$a"
+      else TARGET="$a"; fi
       ;;
   esac
 done
@@ -60,12 +67,7 @@ done
 mkdir -p "$TARGET"; TARGET="$(cd "$TARGET" && pwd)"
 
 if [ -z "$MODE" ]; then
-  # 用可配置的深度扫描 .git 目录来判定多仓库模式（修复 depth=2 硬编码）
-  if is_multi_mode_depth "$TARGET" "$MULTI_DEPTH"; then
-    MODE="multi"
-  else
-    MODE="single"
-  fi
+  if is_multi_mode_depth "$TARGET" "$MULTI_DEPTH"; then MODE="multi"; else MODE="single"; fi
 fi
 
 # 智能体检测
@@ -82,25 +84,23 @@ fi
 
 ENTRY_FILE="$(get_entry_file "$AGENT")"
 
-echo "█ harness-init v${HARNESS_VERSION} → ${TARGET}（形态：${MODE}，入口：${ENTRY_FILE}）"
+echo "█ harness v${HARNESS_VERSION} → ${TARGET}（形态：${MODE}，入口：${ENTRY_FILE}）"
 
 H="$TARGET/.harness"
-for d in config knowledge standards scripts requirements analysis checkpoints; do
-  mkdir -p "$H/$d"
-done
+for d in config knowledge standards scripts requirements analysis checkpoints; do mkdir -p "$H/$d"; done
 
-# ── 1) 复制通用文件（模板源 assets/，目标已存在则跳过）──────────
+# ── 1) 复制通用文件 ──
 for f in standards/team-standard.md standards/ai-workflow.md standards/git-worktree.md \
          scripts/git-worktree.sh requirements/README.md analysis/README.md; do
   cp_if_absent "$TPL/$f" "$H/$f" "$f"
 done
 
-# ── 1b) 为部署到项目的脚本生成 Windows 启动器（.bat / .ps1）─────
+# ── 1b) Windows 启动器 ──
 gen_windows_launcher "$H/scripts" "git-worktree"
 
-# ── 2) 生成需定制骨架（目标已存在则跳过）────────────────────────────
+# ── 2) 生成需定制骨架 ──
 
-# 入口文件（使用公共库的统一模板）
+# 入口文件
 gen_if_absent "$ENTRY_FILE" "$TARGET/$ENTRY_FILE" < <(gen_entry_content)
 
 # AGENTS.md 兜底
@@ -167,7 +167,7 @@ gen_if_absent progress.md "$H/progress.md" <<'PROGEOF'
 - 存档：`.harness/checkpoints/`
 PROGEOF
 
-# harness-usage.md（使用公共库的统一模板）
+# harness-usage.md
 gen_if_absent "standards/harness-usage.md" "$H/standards/harness-usage.md" < <(gen_usage_content)
 
 # config/registry.yaml
@@ -299,16 +299,13 @@ if [ "$ENTRY_FILE" != "AGENTS.md" ]; then
 fi
 echo "下一步：由 AI 按本目录 SKILL.md 的步骤扫描项目、填充 registry.yaml 与 knowledge/，并据实更新入口文件/progress.md 的 <占位>。"
 
-# ── 如果目标项目已有自己写的入口文件，备份并提示 ──────────
+# ── 如果目标项目已有自己写的入口文件，备份并提示 ──
 check_existing_entry() {
   local ef="${1:-}"
   [ -z "$ef" ] && return
   local full="$TARGET/$ef"
-  # AGENTS.md 是兜底，始终由我们生成，不用检查
   [ "$ef" = "AGENTS.md" ] && return
-  # 如果入口文件在 harness-init 之前就存在且有实际内容
   if [ -f "$full" ] && [ -s "$full" ]; then
-    # 检查是否是我们生成的（含"统一工作区"特征）
     if ! grep -q '统一工作区' "$full" 2>/dev/null; then
       local backup="${full}.harness-backup-$(date +%Y%m%d-%H%M%S)"
       cp "$full" "$backup"

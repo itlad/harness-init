@@ -13,10 +13,10 @@
 ### 报告问题
 
 在 [GitHub Issues](https://github.com/itlad/harness-init/issues) 提交，包含：
-1. harness-init 版本（`bash scripts/harness-init.sh --version`）
+1. harness-init 版本（`bash scripts/harness --version`）
 2. 操作系统与 shell 版本
 3. 复现步骤与预期/实际行为
-4. 如有条件，附上 `harness-doctor.sh --json` 输出
+4. 如有条件，附上 `harness doctor --json` 输出
 
 ### 功能建议
 
@@ -47,14 +47,17 @@ harness-init/
 │   ├── examples.md
 │   └── CONTRIBUTING.md   # 本文件
 ├── scripts/
-│   ├── lib/              # 公共函数库
-│   │   └── harness-common.sh  # 所有脚本共享的基础定义
-│   ├── harness-init.sh   # 初始化脚本
-│   ├── harness-status.sh # 状态查看
-│   ├── harness-validate.sh  # 完整性校验
-│   ├── harness-doctor.sh # 诊断修复
-│   ├── harness-update.sh # 配置更新
-│   └── harness-uninstall.sh  # 安全卸载
+│   ├── harness               # CLI 统一入口（派发器）
+│   ├── harness.bat / .ps1     # Windows 启动器
+│   ├── lib/
+│   │   └── harness-common.sh  # 公共函数库
+│   └── libexec/               # 子命令实现（对标 pyenv/rbenv）
+│       ├── harness-init
+│       ├── harness-status
+│       ├── harness-validate
+│       ├── harness-doctor
+│       ├── harness-update
+│       └── harness-uninstall
 ├── references/           # 按需加载的参考文档
 │   ├── agents.md         # 16 种智能体详情
 │   └── language-baselines.md  # 语言/框架/构建系统映射

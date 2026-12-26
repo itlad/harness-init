@@ -36,7 +36,7 @@ brew install bash
 
 ### git 命令不可用
 
-**症状**：`harness-init.sh` 提示 git 未安装。
+**症状**：`harness init` 提示 git 未安装。
 
 **解决**：安装 git —— macOS: `brew install git`，Linux: `apt install git` / `yum install git`
 
@@ -51,12 +51,12 @@ brew install bash
 **解决**：harness-init v1.0.0+ 默认扫描深度为 3 层，覆盖 `项目根/group/service/.git` 结构。
 如果仍然未被检测到，可使用 `--multi-depth` 参数增加扫描深度：
 ```bash
-bash scripts/harness-init.sh --multi --multi-depth 4
+bash scripts/harness init --multi --multi-depth 4
 ```
 
 ### 初始化后 AI 没有自动填充 registry
 
-**症状**：运行 `harness-init.sh` 后，`registry.yaml` 中仍是 `<占位符>`。
+**症状**：运行 `harness init` 后，`registry.yaml` 中仍是 `<占位符>`。
 
 **解决**：脚本只建骨架，填充由 AI 执行。在 AI 会话中说「初始化 harness」或「填充 harness 信息」即可触发 AI 按 SKILL.md 步骤扫描填充。
 
@@ -72,7 +72,7 @@ bash scripts/harness-init.sh --multi --multi-depth 4
 
 **解决**：
 1. 在 AI 会话中说「填充 harness 信息」让 AI 自动替换
-2. 或运行 `bash scripts/harness-validate.sh --skip-knowledge` 查看哪些文件仍有占位
+2. 或运行 `bash scripts/harness validate --skip-knowledge` 查看哪些文件仍有占位
 3. 手动编辑对应文件填入实际内容
 
 ---
@@ -102,7 +102,7 @@ bash .harness/scripts/git-worktree.sh status  # 总览
 
 ### worktree 处于 detached HEAD
 
-**症状**：`harness-doctor.sh` 提示 worktree 处于 detached HEAD。
+**症状**：`harness doctor` 提示 worktree 处于 detached HEAD。
 
 **解决**：
 ```bash
@@ -114,19 +114,19 @@ git checkout -b <需求分支名>   # 基于当前 HEAD 创建分支
 
 ## 校验问题
 
-### harness-validate.sh 报告 totalUnits 不一致
+### harness validate 报告 totalUnits 不一致
 
 **症状**：`totalUnits 声明(3) ≠ 实际(2)`。
 
 **解决**：编辑 `config/registry.yaml`，确保 `totalUnits` 值与 `units:` 下 `- name:` 条目数一致。
 
-### harness-validate.sh 报告入口文件缺失
+### harness validate 报告入口文件缺失
 
 **症状**：校验报告"未找到任何 AI 入口文件"。
 
-**解决**：重新运行 `harness-init.sh`（幂等，只补齐缺失）或 `harness-update.sh --update-entry`。
+**解决**：重新运行 `harness init`（幂等，只补齐缺失）或 `harness update --update-entry`。
 
-### harness-validate.sh 报告端口冲突
+### harness validate 报告端口冲突
 
 **症状**：同一个端口号被多个单元使用。
 
@@ -138,14 +138,14 @@ git checkout -b <需求分支名>   # 基于当前 HEAD 创建分支
 
 ### 更新后入口文件没有刷新
 
-**症状**：运行 `harness-update.sh` 后，入口文件仍然是旧版本。
+**症状**：运行 `harness update` 后，入口文件仍然是旧版本。
 
 **原因**：默认不更新入口文件（保护用户修改）。
 
 **解决**：
 ```bash
-bash scripts/harness-update.sh --update-entry     # 刷新内容
-bash scripts/harness-update.sh --all              # 全部强制更新
+bash scripts/harness update --update-entry     # 刷新内容
+bash scripts/harness update --all              # 全部强制更新
 ```
 
 ### harness-usage.md 内容与 init 时不一致
@@ -154,19 +154,19 @@ bash scripts/harness-update.sh --all              # 全部强制更新
 
 **解决**：v1.0.0+ 已统一 `harness-usage.md` 的生成模板。用以下命令更新：
 ```bash
-bash scripts/harness-update.sh --update-usage --force
+bash scripts/harness update --update-usage --force
 ```
 
 ---
 
 ## 通用排查流程
 
-1. **运行诊断**：`bash scripts/harness-doctor.sh` — 全面健康检查，覆盖环境/结构/注册表/知识库/入口/Git/项目对比
-2. **运行校验**：`bash scripts/harness-validate.sh` — 快速完整性检查，退出码区分 4 级
-3. **查看状态**：`bash scripts/harness-status.sh` — 概览全貌
-4. **自动修复**：`bash scripts/harness-doctor.sh --fix` — 尝试自动修复可修复的问题
+1. **运行诊断**：`bash scripts/harness doctor` — 全面健康检查，覆盖环境/结构/注册表/知识库/入口/Git/项目对比
+2. **运行校验**：`bash scripts/harness validate` — 快速完整性检查，退出码区分 4 级
+3. **查看状态**：`bash scripts/harness status` — 概览全貌
+4. **自动修复**：`bash scripts/harness doctor --fix` — 尝试自动修复可修复的问题
 5. **如仍无法解决**：请提交 [GitHub Issue](https://github.com/itlad/harness-init/issues)，附上以下信息：
    - 操作系统与版本
    - `harness-init --version` 输出
-   - `harness-doctor.sh --json` 输出
+   - `harness doctor --json` 输出
    - 问题描述与复现步骤

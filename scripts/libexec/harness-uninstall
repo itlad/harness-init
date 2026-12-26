@@ -16,8 +16,8 @@
 #   --version         输出版本号
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-source "${SCRIPT_DIR}/lib/harness-common.sh"
+CMD_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${CMD_DIR}/../lib/harness-common.sh"
 
 show_help() {
   cat <<'HELPEOF'

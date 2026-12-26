@@ -26,10 +26,10 @@
 # 入口文件（CLAUDE.md 等）和 harness-usage.md 默认不更新，需显式指定。
 set -euo pipefail
 
-SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-source "${SELF_DIR}/lib/harness-common.sh"
+CMD_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${CMD_DIR}/../lib/harness-common.sh"
 
-TPL="${SELF_DIR}/../assets"
+TPL="${CMD_DIR}/../../assets"
 [ -d "$TPL/standards" ] || { echo "✗ assets/ 缺失：请完整复制 harness-init 目录（含 assets/）"; exit 1; }
 
 # ── 帮助信息 ──────────────────────────────────────────────────

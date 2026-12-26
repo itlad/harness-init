@@ -17,7 +17,7 @@ my-backend/
 ### 初始化
 ```bash
 cd ~/projects/my-backend
-bash ~/.claude/skills/harness-init/scripts/harness-init.sh
+bash ~/.claude/skills/harness-init/scripts/harness init
 ```
 
 脚本输出：
@@ -68,7 +68,7 @@ my-backend/
 ### 初始化
 ```bash
 cd ~/projects/my-platform
-bash ~/.claude/skills/harness-init/scripts/harness-init.sh
+bash ~/.claude/skills/harness-init/scripts/harness init
 ```
 
 脚本自动检测到 `backend/.git` 和 `frontend/.git` → 判定为 `multi` 模式。
@@ -102,7 +102,7 @@ bash ~/.claude/skills/harness-init/scripts/harness-init.sh
 ### 初始化
 ```bash
 cd ~/projects/legacy-app
-bash ~/.claude/skills/harness-init/scripts/harness-init.sh
+bash ~/.claude/skills/harness-init/scripts/harness init
 ```
 
 脚本输出：
@@ -123,12 +123,12 @@ bash ~/.claude/skills/harness-init/scripts/harness-init.sh
 
 ### 预览
 ```bash
-bash scripts/harness-uninstall.sh
+bash scripts/harness uninstall
 ```
 输出预览将要删除的内容。
 
 ### 确认卸载
 ```bash
-bash scripts/harness-uninstall.sh --force
+bash scripts/harness uninstall --force
 ```
 自动备份非 harness 生成的入口文件，删除 `.harness/` 目录和入口文件。`.worktrees/` 目录保留（需手动清理）。

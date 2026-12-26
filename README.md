@@ -46,7 +46,7 @@
 
 ```bash
 # 1. 初始化（自动检测你的 AI 智能体）
-bash scripts/harness-init.sh
+bash scripts/harness init
 
 # 2. 让 AI 扫描项目并填充项目信息
 #    在 AI 会话里说：
@@ -90,7 +90,7 @@ AI 会自动：识别项目类型 → 扫描框架/构建系统/依赖 → 生�
 ### 方式二：命令行
 
 ```bash
-bash scripts/harness-init.sh [目标目录] [选项]
+bash scripts/harness init [目标目录] [选项]
 ```
 
 | 选项 | 说明 |
@@ -107,11 +107,11 @@ bash scripts/harness-init.sh [目标目录] [选项]
 ### 日常维护命令
 
 ```bash
-bash scripts/harness-status.sh          # 查看状态（需求进度/worktree/git）
-bash scripts/harness-validate.sh        # 校验配置完整性
-bash scripts/harness-doctor.sh --quick  # 快速诊断
-bash scripts/harness-update.sh --check  # 检查模板更新
-bash scripts/harness-uninstall.sh       # 安全卸载（默认预览，--force 执行）
+bash scripts/harness status          # 查看状态（需求进度/worktree/git）
+bash scripts/harness validate        # 校验配置完整性
+bash scripts/harness doctor --quick  # 快速诊断
+bash scripts/harness update --check  # 检查模板更新
+bash scripts/harness uninstall       # 安全卸载（默认预览，--force 执行）
 ```
 
 ---

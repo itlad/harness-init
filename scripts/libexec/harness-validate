@@ -24,8 +24,8 @@
 #   3 = 目标目录无 .harness（未初始化）
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-source "${SCRIPT_DIR}/lib/harness-common.sh"
+CMD_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${CMD_DIR}/../lib/harness-common.sh"
 # 不依赖 assets/ —— 本脚本纯校验，不需要模板
 
 # (颜色和格式化函数由 harness-common.sh 提供)
