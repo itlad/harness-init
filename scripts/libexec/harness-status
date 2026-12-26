@@ -214,7 +214,7 @@ collect_overview() {
   # 文件形态入口
   for candidate in $(get_all_entry_patterns); do
     if [ -f "$TARGET/$candidate" ]; then
-      agent_name="$(get_agent_from_entry "$candidate")"
+      agent_name="$(get_agent_from_entry "$candidate" "$TARGET")"
       break
     fi
   done
@@ -222,7 +222,7 @@ collect_overview() {
   if [ "$agent_name" = "unknown" ]; then
     for candidate in $(get_all_dir_entry_patterns); do
       if [ -f "$TARGET/$candidate" ]; then
-        agent_name="$(get_agent_from_entry "$candidate")"
+        agent_name="$(get_agent_from_entry "$candidate" "$TARGET")"
         break
       fi
     done

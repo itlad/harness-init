@@ -103,6 +103,7 @@ get_entry_file() {
 }
 
 # 入口文件 → 智能体名（反向映射，用于 status.sh 等场景）
+# $1: 入口文件名，$2 (可选): 项目根目录路径（用于区分 Codex vs generic）
 get_agent_from_entry() {
   case "$1" in
     CLAUDE.md)                         echo "claude-code" ;;
@@ -120,7 +121,14 @@ get_agent_from_entry() {
     .amazonq/rules.md)                 echo "amazon-q" ;;
     .gemini/rules.md)                  echo "gemini" ;;
     .augment/rules.md)                 echo "augment" ;;
-    AGENTS.md)                         echo "generic" ;;
+    AGENTS.md)
+      # Codex 与 generic 共用 AGENTS.md，通过 .codex/ 配置目录区分
+      if [ -n "${2:-}" ] && [ -d "$2/.codex" ]; then
+        echo "codex"
+      else
+        echo "generic"
+      fi
+      ;;
     *)                                 echo "unknown" ;;
   esac
 }
@@ -149,7 +157,7 @@ detect_agent() {
   local target="${1:-}"
 
   # 1) 环境变量特征匹配（精确匹配优先，避免误判）
-  if env | grep -qi '^CLAUDE_CODE=';           then echo "claude-code"; return 0; fi
+  if env | grep -qi '^CLAUDE_CODE_';           then echo "claude-code"; return 0; fi
   if env | grep -qi '^CURSOR_';                then echo "cursor";      return 0; fi
   if env | grep -qi '^CODEX_\|^OPENAI_CODEX';  then echo "codex";       return 0; fi
   if env | grep -qi '^WINDSURF_';              then echo "windsurf";    return 0; fi
@@ -162,7 +170,7 @@ detect_agent() {
   if env | grep -qi '^CODY_\|^SOURCEGRAPH_';   then echo "cody";        return 0; fi
   if env | grep -qi '^TRAE_';                  then echo "trae";        return 0; fi
   if env | grep -qi '^AMAZON_Q_\|^AWS_CODEWHISPERER'; then echo "amazon-q"; return 0; fi
-  if env | grep -qi '^GEMINI_\|^GOOGLE_CLOUD_'; then echo "gemini";     return 0; fi
+  if env | grep -qi '^GEMINI_';                then echo "gemini";      return 0; fi
   if env | grep -qi '^AUGMENT_';               then echo "augment";     return 0; fi
   if env | grep -qi '^REPLIT_';                then echo "replit";      return 0; fi
 
@@ -183,6 +191,17 @@ detect_agent() {
     if [ -d "$target/.gemini" ];    then echo "gemini";      return 0; fi
     if [ -d "$target/.augment" ];   then echo "augment";     return 0; fi
     if [ -d "$target/.replit" ];    then echo "replit";      return 0; fi
+    # 检测已有入口文件（有些项目只创建入口文件，没有配置目录）
+    if [ -f "$target/CLAUDE.md" ];       then echo "claude-code"; return 0; fi
+    if [ -f "$target/.cursorrules" ];    then echo "cursor";      return 0; fi
+    if [ -f "$target/.windsurfrules" ];  then echo "windsurf";    return 0; fi
+    if [ -f "$target/.clinerules" ];     then echo "cline";       return 0; fi
+    if [ -f "$target/CONVENTIONS.md" ];  then echo "aider";       return 0; fi
+    if [ -f "$target/QODER.md" ];        then echo "qoder";       return 0; fi
+    if [ -f "$target/CODEBUDDY.md" ];    then echo "codebuddy";   return 0; fi
+    if [ -f "$target/TRAE.md" ];         then echo "trae";        return 0; fi
+    if [ -f "$target/.continuerc.json" ];then echo "continue";    return 0; fi
+    if [ -f "$target/.replit" ];         then echo "replit";      return 0; fi
     if [ -d "$target/.github" ] && [ -f "$target/.github/copilot-instructions.md" ]; then
       echo "copilot"; return 0
     fi
@@ -204,6 +223,23 @@ detect_agent() {
   if [ -d ".gemini" ];    then echo "gemini";      return 0; fi
   if [ -d ".augment" ];   then echo "augment";     return 0; fi
   if [ -d ".replit" ];    then echo "replit";      return 0; fi
+  if [ -d ".github" ] && [ -f ".github/copilot-instructions.md" ]; then
+    echo "copilot"; return 0
+  fi
+  # 检测已有入口文件（有些项目只创建入口文件，没有配置目录）
+  if [ -f "CLAUDE.md" ];       then echo "claude-code"; return 0; fi
+  if [ -f ".cursorrules" ];    then echo "cursor";      return 0; fi
+  if [ -f ".windsurfrules" ];  then echo "windsurf";    return 0; fi
+  if [ -f ".clinerules" ];     then echo "cline";       return 0; fi
+  if [ -f "CONVENTIONS.md" ];  then echo "aider";       return 0; fi
+  if [ -f "QODER.md" ];        then echo "qoder";       return 0; fi
+  if [ -f "CODEBUDDY.md" ];    then echo "codebuddy";   return 0; fi
+  if [ -f "TRAE.md" ];         then echo "trae";        return 0; fi
+  if [ -f ".continuerc.json" ];then echo "continue";    return 0; fi
+  if [ -f ".replit" ];         then echo "replit";      return 0; fi
+
+  # 3.5) 用户主目录已有 Claude Code 配置（比项目配置更可靠的兜底标识）
+  if [ -d "$HOME/.claude" ]; then echo "claude-code"; return 0; fi
 
   # 4) 兜底
   echo "generic"
