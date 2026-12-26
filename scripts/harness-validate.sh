@@ -13,6 +13,7 @@
 #   --skip-knowledge  跳过 knowledge/ 占位检查（尚未执行 AI 填充步骤时使用）
 #   --skip-registry   跳过注册表校验
 #   --skip-entry      跳过入口文件校验
+#   --secrets-scan    检查是否误写入疑似密钥/内网地址等敏感信息
 #   --strict          严格模式：警告也视为失败
 #   --help            显示此帮助
 #
@@ -24,25 +25,10 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${SCRIPT_DIR}/lib/harness-common.sh"
 # 不依赖 assets/ —— 本脚本纯校验，不需要模板
 
-# ── 颜色 / 格式 ──────────────────────────────────────────────
-
-C_DIM=''; C_GREEN=''; C_YELLOW=''; C_RED=''; C_CYAN=''; C_RESET=''
-if [ -t 1 ] 2>/dev/null || [ -n "${CLICOLOR_FORCE:-}" ]; then
-  C_DIM="$(printf '\033[2m')"
-  C_GREEN="$(printf '\033[32m')"
-  C_YELLOW="$(printf '\033[33m')"
-  C_RED="$(printf '\033[31m')"
-  C_CYAN="$(printf '\033[36m')"
-  C_RESET="$(printf '\033[0m')"
-fi
-
-dim()   { printf "%s" "${C_DIM}$*${C_RESET}"; }
-green() { printf "%s" "${C_GREEN}$*${C_RESET}"; }
-yellow(){ printf "%s" "${C_YELLOW}$*${C_RESET}"; }
-red()   { printf "%s" "${C_RED}$*${C_RESET}"; }
-cyan()  { printf "%s" "${C_CYAN}$*${C_RESET}"; }
+# (颜色和格式化函数由 harness-common.sh 提供)
 
 # ── 校验结果收集 ──────────────────────────────────────────────
 
@@ -107,16 +93,20 @@ AS_JSON=false
 SKIP_KNOWLEDGE=false
 SKIP_REGISTRY=false
 SKIP_ENTRY=false
+SKIP_SECRETS=false
+SECRETS_SCAN=false
 STRICT=false
 
 for a in "$@"; do
   case "$a" in
     --help)            show_help ;;
+    --version)         print_version; exit 0 ;;
     --quiet)           QUIET=true ;;
     --json)            AS_JSON=true ;;
     --skip-knowledge)  SKIP_KNOWLEDGE=true ;;
     --skip-registry)   SKIP_REGISTRY=true ;;
     --skip-entry)      SKIP_ENTRY=true ;;
+    --secrets-scan)    SECRETS_SCAN=true ;;
     --strict)          STRICT=true ;;
     *)                 TARGET="$a" ;;
   esac
@@ -130,9 +120,9 @@ H="$TARGET/.harness"
 
 # ── 输出辅助 ──────────────────────────────────────────────────
 
-log_error()   { local f="$1" m="$2"; [ "$AS_JSON" = false ] && ! $QUIET && echo "  $(red '✗') ${C_RED}${m}${C_RESET}  $(dim "[${f}]")"; }
-log_warning() { local f="$1" m="$2"; [ "$AS_JSON" = false ] && ! $QUIET && echo "  $(yellow '⚠') ${C_YELLOW}${m}${C_RESET}  $(dim "[${f}]")"; }
-log_pass()    { local f="$1" m="$2"; [ "$AS_JSON" = false ] && ! $QUIET && echo "  $(green '✓') ${m}  $(dim "[${f}]")"; }
+log_error()   { local f="$1" m="$2"; if [ "$AS_JSON" = false ] && ! $QUIET; then echo "  $(red '✗') ${C_RED}${m}${C_RESET}  $(dim "[${f}]")"; fi; }
+log_warning() { local f="$1" m="$2"; if [ "$AS_JSON" = false ] && ! $QUIET; then echo "  $(yellow '⚠') ${C_YELLOW}${m}${C_RESET}  $(dim "[${f}]")"; fi; }
+log_pass()    { local f="$1" m="$2"; if [ "$AS_JSON" = false ] && ! $QUIET; then echo "  $(green '✓') ${m}  $(dim "[${f}]")"; fi; }
 
 # ── 入口 ──────────────────────────────────────────────────────
 
@@ -223,7 +213,7 @@ if ! $SKIP_ENTRY; then
   fi
 
   # 检查是否有至少一个 AI 入口文件存在
-  ENTRY_PATTERNS="CLAUDE.md AGENTS.md .cursorrules .windsurfrules .clinerules CONVENTIONS.md QODER.md CODEBUDDY.md TRAE.md .continuerc.json .replit"
+  ENTRY_PATTERNS="$(get_all_entry_patterns) $(get_all_dir_entry_patterns)"
   ENTRY_FOUND=false
 
   for pattern in $ENTRY_PATTERNS; do
@@ -237,16 +227,6 @@ if ! $SKIP_ENTRY; then
         add_pass
         log_pass "$pattern" "入口文件（目录）存在"
       fi
-    fi
-  done
-
-  # 检查目录形态入口
-  DIR_ENTRIES=".github/copilot-instructions.md .cody/rules.md .amazonq/rules.md .gemini/rules.md .augment/rules.md"
-  for pattern in $DIR_ENTRIES; do
-    if [ -f "$TARGET/$pattern" ]; then
-      ENTRY_FOUND=true
-      add_pass
-      log_pass "$pattern" "入口文件存在"
     fi
   done
 
@@ -326,15 +306,21 @@ if ! $SKIP_REGISTRY; then
       done <<< "$UNIT_NAMES"
 
       # 用 awk 提取每个 unit 块，检查字段完整性
-      UNIT_FIELD_ISSUES=$(awk -v RS='- name:' 'NR>1 {
+      # 增强健壮性：先过滤注释行再解析，避免注释中的 '- name:' 被误解析
+      UNIT_FIELD_ISSUES=$(grep -v '^\s*#' "$REGISTRY" 2>/dev/null | awk -v RS='- name:' 'NR>1 {
         block = $0
+        # 跳过注释行中的 name（二次保险）
+        if (block ~ /^\s*#/) next
         name = $1; gsub(/^[[:space:]]+|[[:space:]]+$/, "", name)
+        # 跳过空 name
+        if (name == "") next
         missing = ""
         if (block !~ /displayName:/) missing = missing " displayName"
         if (block !~ /description:/) missing = missing " description"
         if (block !~ /framework:/)  missing = missing " framework"
+        if (block !~ /projectType:/) missing = missing " projectType"
         if (missing != "") printf "%s:%s\n", name, missing
-      }' "$REGISTRY" 2>/dev/null)
+      }' 2>/dev/null)
 
       if [ -n "$UNIT_FIELD_ISSUES" ]; then
         while IFS= read -r line; do
@@ -399,7 +385,7 @@ if ! $SKIP_KNOWLEDGE; then
 
   KNOWLEDGE_FILES="knowledge/project-overview.md knowledge/architecture.md knowledge/projects-catalog.md"
 
-  PLACEHOLDER_PATTERNS="<项目名>|<N>|<一句话>|<today>|<占位>|<AI 扫描后填充>|<工作区绝对路径>|<single|multi>|<agent>|<prefix>"
+  PLACEHOLDER_PATTERNS="<项目名>|<N>|<一句话>|<today>|<占位>|<AI 扫描后填充>|<工作区绝对路径>|<agent>|<prefix>"
 
   ANY_PLACEHOLDER=false
   for kf in $KNOWLEDGE_FILES; do
@@ -437,6 +423,41 @@ else
   if ! $AS_JSON && ! $QUIET; then
     echo
     echo "$(cyan '── knowledge/ 占位检查') $(dim '（--skip-knowledge，跳过）')"
+  fi
+fi
+
+# ══════════════════════════════════════════════════════════════
+# 8. 敏感信息扫描（可选 --secrets-scan）
+# ══════════════════════════════════════════════════════════════
+
+if $SECRETS_SCAN; then
+  if ! $AS_JSON && ! $QUIET; then
+    echo
+    echo "$(cyan '── 敏感信息扫描')"
+  fi
+
+  # 常见敏感模式：AWS Key / OpenAI Key / GitHub Token / 内网 IP / 密码特征
+  SECRET_PATTERNS='(AKIA[0-9A-Z]{16})|(sk-[a-zA-Z0-9]{32})|(ghp_[a-zA-Z0-9]{36})|(api_key\s*[:=]\s*["'\''][a-zA-Z0-9_-]{20,})|(password\s*[:=]\s*["'\''][^"'\'']{4,}["'\''])|(10\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3})|(192\.168\.[0-9]{1,3}\.[0-9]{1,3})'
+
+  SECRET_HITS=$(grep -rnE "$SECRET_PATTERNS" "$H/" 2>/dev/null | grep -v '.bak$' | grep -v '.harness-backup-' || true)
+
+  if [ -n "$SECRET_HITS" ]; then
+    SECRET_COUNT=$(echo "$SECRET_HITS" | wc -l | tr -d ' ')
+    while IFS= read -r hit; do
+      [ -z "$hit" ] && continue
+      # 只记录文件路径，不输出匹配内容（避免二次泄露）
+      local hit_file=$(echo "$hit" | cut -d: -f1)
+      add_warning "${hit_file#$H/}" "疑似含敏感信息（密钥/内网地址），请人工审查"
+      log_warning "${hit_file#$H/}" "疑似含敏感信息"
+    done <<< "$SECRET_HITS"
+  else
+    add_pass
+    log_pass "全部文件" "未发现疑似敏感信息"
+  fi
+else
+  if ! $AS_JSON && ! $QUIET; then
+    echo
+    echo "$(cyan '── 敏感信息扫描') $(dim '（--secrets-scan 启用）')"
   fi
 fi
 

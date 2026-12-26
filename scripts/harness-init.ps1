@@ -3,16 +3,26 @@
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $scriptBase = [System.IO.Path]::GetFileNameWithoutExtension($MyInvocation.MyCommand.Name)
+$scriptPath = "$scriptDir/$scriptBase.sh"
 
 # 1) 尝试 Git Bash（Git for Windows 自带）
 if (Get-Command bash -ErrorAction SilentlyContinue) {
-    & bash "$scriptDir/$scriptBase.sh" @args
+    & bash $scriptPath @args
     exit $LASTEXITCODE
 }
 
-# 2) 尝试 WSL
+# 2) 尝试 WSL（自动转换 Windows 路径 → WSL 路径）
 if (Get-Command wsl -ErrorAction SilentlyContinue) {
-    & wsl bash "$scriptDir/$scriptBase.sh" @args
+    # 尝试用 wslpath 转换路径（处理 C:\... → /mnt/c/...）
+    $wslScript = $null
+    try {
+        $wslScript = (& wsl wslpath $scriptPath 2>$null) -replace "`r`n|`n|`r", ""
+    } catch { }
+    if ($wslScript) {
+        & wsl bash $wslScript @args
+    } else {
+        & wsl bash $scriptPath @args
+    }
     exit $LASTEXITCODE
 }
 

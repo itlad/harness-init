@@ -14,10 +14,15 @@ if %ERRORLEVEL% equ 0 (
     exit /b %ERRORLEVEL%
 )
 
-:: 2) 尝试 WSL
+:: 2) 尝试 WSL（自动转换 Windows 路径为 WSL 路径）
 where wsl >nul 2>&1
 if %ERRORLEVEL% equ 0 (
-    wsl bash "%SCRIPT_DIR%%SCRIPT_NAME%.sh" %*
+    for /f "delims=" %%i in ('wsl wslpath "%SCRIPT_DIR%%SCRIPT_NAME%.sh" 2^>nul') do set "WSL_SCRIPT=%%i"
+    if defined WSL_SCRIPT (
+        wsl bash "%WSL_SCRIPT%" %*
+    ) else (
+        wsl bash "%SCRIPT_DIR%%SCRIPT_NAME%.sh" %*
+    )
     exit /b %ERRORLEVEL%
 )
 

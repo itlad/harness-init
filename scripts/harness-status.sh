@@ -16,6 +16,7 @@
 #   --git             只显示 git 状态
 #   --checkpoints     只显示最近存档
 #   --help            显示此帮助
+#   --version         输出版本号
 #
 # 退出码：
 #   0 = 正常
@@ -23,6 +24,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${SCRIPT_DIR}/lib/harness-common.sh"
 
 # ── UTF-8 / 终端能力检测（必须在 LC_ALL=C 之前）─────────────
 
@@ -41,34 +43,7 @@ fi
 # （sed 切片操作不依赖 locale，设为 C 更安全）
 export LC_ALL=C
 
-# ── 颜色 / 格式 ──────────────────────────────────────────────
-
-NO_COLOR="${NO_COLOR:-}"
-C_DIM=''; C_GREEN=''; C_YELLOW=''; C_RED=''; C_CYAN=''; C_BLUE=''; C_MAGENTA=''; C_WHITE=''; C_BOLD=''; C_RESET=''
-if [ -t 1 ] 2>/dev/null || [ -n "${CLICOLOR_FORCE:-}" ]; then
-  if [ -z "$NO_COLOR" ]; then
-    C_DIM="$(printf '\033[2m')"
-    C_GREEN="$(printf '\033[32m')"
-    C_YELLOW="$(printf '\033[33m')"
-    C_RED="$(printf '\033[31m')"
-    C_CYAN="$(printf '\033[36m')"
-    C_BLUE="$(printf '\033[34m')"
-    C_MAGENTA="$(printf '\033[35m')"
-    C_WHITE="$(printf '\033[37m')"
-    C_BOLD="$(printf '\033[1m')"
-    C_RESET="$(printf '\033[0m')"
-  fi
-fi
-
-dim()     { printf "%s" "${C_DIM}$*${C_RESET}"; }
-green()   { printf "%s" "${C_GREEN}$*${C_RESET}"; }
-yellow()  { printf "%s" "${C_YELLOW}$*${C_RESET}"; }
-red()     { printf "%s" "${C_RED}$*${C_RESET}"; }
-cyan()    { printf "%s" "${C_CYAN}$*${C_RESET}"; }
-blue()    { printf "%s" "${C_BLUE}$*${C_RESET}"; }
-magenta() { printf "%s" "${C_MAGENTA}$*${C_RESET}"; }
-white()   { printf "%s" "${C_WHITE}$*${C_RESET}"; }
-bold()    { printf "%s" "${C_BOLD}$*${C_RESET}"; }
+# (颜色和格式化函数由 scripts/lib/harness-common.sh 提供)
 
 # ── 状态图标（兼容性；终端不支持的用 ASCII）─────────────────
 
@@ -155,6 +130,7 @@ HAS_FILTER=false
 for a in "$@"; do
   case "$a" in
     --help)           show_help ;;
+    --version)        print_version; exit 0 ;;
     --short|-s)       SHORT=true ;;
     --json)           AS_JSON=true; SHORT=false ;;  # JSON 不受 --short 影响
     --no-color)       NO_COLOR=1 ;;
@@ -230,29 +206,27 @@ collect_overview() {
 
   # 项目名
   proj_name=$(registry_field "name" "$(basename "$TARGET")")
-  # 形态判断
-  subs=$(find "$TARGET" -mindepth 2 -maxdepth 2 -type d -name .git 2>/dev/null | wc -l | tr -d ' ')
-  if [ "$subs" -ge 1 ] 2>/dev/null; then mode="multi"; else mode="single"; fi
+  # 形态判断（使用公共库的深度可配置检测）
+  if is_multi_mode "$TARGET"; then mode="multi"; else mode="single"; fi
 
-  # 智能体（从入口文件反推）
+  # 智能体（使用公共库的反向映射，覆盖全部 16 种）
   agent_name="unknown"
-  for candidate in "CLAUDE.md" ".cursorrules" "QODER.md" "CODEBUDDY.md" \
-                   ".windsurfrules" ".clinerules" "CONVENTIONS.md" "TRAE.md"; do
+  # 文件形态入口
+  for candidate in $(get_all_entry_patterns); do
     if [ -f "$TARGET/$candidate" ]; then
-      case "$candidate" in
-        CLAUDE.md)      agent_name="claude-code" ;;
-        .cursorrules)   agent_name="cursor" ;;
-        QODER.md)       agent_name="qoder" ;;
-        CODEBUDDY.md)   agent_name="codebuddy" ;;
-        .windsurfrules) agent_name="windsurf" ;;
-        .clinerules)    agent_name="cline" ;;
-        CONVENTIONS.md) agent_name="aider" ;;
-        TRAE.md)        agent_name="trae" ;;
-      esac
+      agent_name="$(get_agent_from_entry "$candidate")"
       break
     fi
   done
-  [ "$agent_name" = "unknown" ] && [ -f "$TARGET/AGENTS.md" ] && agent_name="generic"
+  # 目录形态入口
+  if [ "$agent_name" = "unknown" ]; then
+    for candidate in $(get_all_dir_entry_patterns); do
+      if [ -f "$TARGET/$candidate" ]; then
+        agent_name="$(get_agent_from_entry "$candidate")"
+        break
+      fi
+    done
+  fi
 
   # 单元数
   units_count=$(grep -cE '^[[:space:]]*-[[:space:]]*name:' "$H/config/registry.yaml" 2>/dev/null || echo "0")
@@ -591,7 +565,7 @@ collect_worktrees() {
   fi
 
   # 多仓库：遍历各子仓库
-  local subs; subs=$(find "$TARGET" -mindepth 2 -maxdepth 2 -type d -name .git 2>/dev/null | sed 's|/\.git$||' | sed "s|^${TARGET}/||")
+  local subs; subs=$(find "$TARGET" -mindepth 1 -maxdepth 3 -type d -name .git 2>/dev/null | sed 's|/\.git$||' | sed "s|^${TARGET}/||")
   local has_subs=false
   [ -n "$subs" ] && has_subs=true
 
@@ -713,7 +687,7 @@ collect_git() {
   fi
 
   # 多仓库
-  local subs; subs=$(find "$TARGET" -mindepth 2 -maxdepth 2 -type d -name .git 2>/dev/null | sed 's|/\.git$||' | sed "s|^${TARGET}/||")
+  local subs; subs=$(find "$TARGET" -mindepth 1 -maxdepth 3 -type d -name .git 2>/dev/null | sed 's|/\.git$||' | sed "s|^${TARGET}/||")
   if [ -n "$subs" ]; then
     while IFS= read -r sub; do
       [ -z "$sub" ] && continue

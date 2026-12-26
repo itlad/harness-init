@@ -1,7 +1,7 @@
-# 支持的 AI 智能体（16 种）
+# 支持的 AI 智能体（16 种具名 + 1 个通用兜底）
 
 `scripts/harness-init.sh` 自动检测当前 AI 编码智能体，生成对应的入口文件。
-始终额外生成 `AGENTS.md` 作为跨平台兜底。
+始终额外生成 `AGENTS.md` 作为跨平台兜底（但当检测到的智能体入口恰好为 `AGENTS.md`——如 Codex——时，二者合一，不重复生成）。
 
 这是 **harness-init** 的核心能力之一：Harness Engineering "入口是力量的接口"——无论你用哪种 AI 编码工具，harness 都能自适应生成正确的入口文件，确保工程约束被读到。
 
@@ -33,6 +33,9 @@
 | Augment Code | `.augment/rules.md` | `augment` | `AUGMENT` 环境变量 / `.augment/` 目录 |
 | Replit | `.replit` | `replit` | `REPLIT` 环境变量 / `.replit/` 目录 |
 | 通用（兜底） | `AGENTS.md` | `generic` | 无法识别时默认 |
+
+> 共 **16 种具名智能体** + 1 个通用兜底（generic）。
+> ⚠️ Codex 的入口文件恰为 `AGENTS.md`（与兜底同名），当检测到 Codex 时二者合一，不重复生成。
 
 ## 手动指定
 

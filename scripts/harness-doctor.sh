@@ -22,31 +22,9 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${SCRIPT_DIR}/lib/harness-common.sh"
 
-# ── 颜色 / 格式 ──────────────────────────────────────────────
-
-NO_COLOR="${NO_COLOR:-}"
-C_DIM=''; C_GREEN=''; C_YELLOW=''; C_RED=''; C_CYAN=''; C_WHITE=''; C_BOLD=''; C_RESET=''
-if [ -t 1 ] 2>/dev/null || [ -n "${CLICOLOR_FORCE:-}" ]; then
-  if [ -z "$NO_COLOR" ]; then
-    C_DIM="$(printf '\033[2m')"
-    C_GREEN="$(printf '\033[32m')"
-    C_YELLOW="$(printf '\033[33m')"
-    C_RED="$(printf '\033[31m')"
-    C_CYAN="$(printf '\033[36m')"
-    C_WHITE="$(printf '\033[37m')"
-    C_BOLD="$(printf '\033[1m')"
-    C_RESET="$(printf '\033[0m')"
-  fi
-fi
-
-dim()   { printf "%s" "${C_DIM}$*${C_RESET}"; }
-green() { printf "%s" "${C_GREEN}$*${C_RESET}"; }
-yellow(){ printf "%s" "${C_YELLOW}$*${C_RESET}"; }
-red()   { printf "%s" "${C_RED}$*${C_RESET}"; }
-cyan()  { printf "%s" "${C_CYAN}$*${C_RESET}"; }
-white() { printf "%s" "${C_WHITE}$*${C_RESET}"; }
-bold()  { printf "%s" "${C_BOLD}$*${C_RESET}"; }
+# (颜色和格式化函数由 harness-common.sh 提供)
 
 # ── 诊断结果 ──────────────────────────────────────────────────
 
@@ -136,6 +114,7 @@ TRY_FIX=false
 for a in "$@"; do
   case "$a" in
     --help)     show_help ;;
+    --version)  print_version; exit 0 ;;
     --quick)    QUICK=true ;;
     --json)     AS_JSON=true ;;
     --no-color) NO_COLOR=1 ;;
@@ -346,15 +325,18 @@ if $HAS_REGISTRY; then
 
   # 单元字段完整性
   if [ "$UNIT_COUNT" -gt 0 ]; then
-    UNIT_FIELD_ISSUES=$(awk -v RS='- name:' 'NR>1 {
+    UNIT_FIELD_ISSUES=$(grep -v '^\s*#' "$REGISTRY" 2>/dev/null | awk -v RS='- name:' 'NR>1 {
       block = $0
+      if (block ~ /^\s*#/) next
       name = $1; gsub(/^[[:space:]]+|[[:space:]]+$/, "", name)
+      if (name == "") next
       missing = ""
       if (block !~ /displayName:/) missing = missing " displayName"
       if (block !~ /description:/) missing = missing " description"
       if (block !~ /framework:/)  missing = missing " framework"
+      if (block !~ /projectType:/) missing = missing " projectType"
       if (missing != "") printf "%s:%s\n", name, missing
-    }' "$REGISTRY" 2>/dev/null)
+    }' 2>/dev/null)
 
     if [ -n "$UNIT_FIELD_ISSUES" ]; then
       while IFS= read -r line; do
@@ -387,7 +369,7 @@ fi
 
 category_header "知识库"
 
-PLACEHOLDER_PATTERNS='<项目名>|<N>|<一句话>|<today>|<占位>|<AI 扫描后填充>|<工作区绝对路径>|<single\|multi>|<prefix>'
+PLACEHOLDER_PATTERNS='<项目名>|<N>|<一句话>|<today>|<占位>|<AI 扫描后填充>|<工作区绝对路径>|<agent>|<prefix>'
 
 for kf in knowledge/project-overview.md knowledge/architecture.md knowledge/projects-catalog.md; do
   kpath="$H/$kf"
@@ -426,7 +408,7 @@ fi
 category_header "入口文件"
 
 # 检测当前使用的智能体入口
-ENTRY_PATTERNS="CLAUDE.md .cursorrules .windsurfrules .clinerules CONVENTIONS.md QODER.md CODEBUDDY.md TRAE.md .continuerc.json .replit .github/copilot-instructions.md .cody/rules.md .amazonq/rules.md .gemini/rules.md .augment/rules.md"
+ENTRY_PATTERNS="$(get_all_entry_patterns) $(get_all_dir_entry_patterns)"
 
 ENTRY_FOUND=0
 for pattern in $ENTRY_PATTERNS; do
@@ -610,7 +592,7 @@ elif $HAS_REGISTRY && [ "$UNIT_COUNT" -gt 0 ]; then
 
   # 检查目标下是否有 git 仓库未在注册表中（多仓库模式）
   if $IS_MULTI; then
-    ACTUAL_GITS=$(find "$TARGET" -mindepth 2 -maxdepth 2 -type d -name .git 2>/dev/null | sed 's|/\.git$||' | sed "s|^${TARGET}/||")
+    ACTUAL_GITS=$(find "$TARGET" -mindepth 1 -maxdepth 3 -type d -name .git 2>/dev/null | sed 's|/\.git$||' | sed "s|^${TARGET}/||")
     while IFS= read -r ag; do
       [ -z "$ag" ] && continue
       if ! echo "$UNIT_NAMES" | grep -qxF "$ag"; then
