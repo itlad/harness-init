@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# harness-uninstall.sh —— 移除 Harness 配置
+# harness uninstall —— 移除 Harness 配置
 # 从目标项目移除 .harness/ 目录及相关 AI 入口文件。
 # 默认安全模式：仅预览，需 --force 确认执行。
 #
 # 用法：
-#   bash harness-uninstall.sh [<目标项目根>] [选项]
+#   bash harness uninstall [<目标项目根>] [选项]
 #     不带 <目标项目根> 时默认以当前目录为目标。
 #
 # 选项：
@@ -21,12 +21,12 @@ source "${CMD_DIR}/../lib/harness-common.sh"
 
 show_help() {
   cat <<'HELPEOF'
-harness-uninstall.sh —— 移除 Harness 配置
+harness uninstall —— 移除 Harness 配置
 
 从目标项目移除 .harness/ 目录及相关 AI 入口文件。
 
 用法：
-  bash harness-uninstall.sh [<目标项目根>] [选项]
+  bash harness uninstall [<目标项目根>] [选项]
 
 选项：
   --dry-run     预览模式：只显示将要删除的内容（默认行为）
@@ -131,7 +131,7 @@ if $DRY_RUN; then
 
   echo
   echo "  $(dim '以上为预览。确认无误后执行：')"
-  echo "  $(bold 'bash scripts/harness-uninstall.sh --force')"
+  echo "  $(bold 'bash scripts/harness uninstall --force')"
   echo
   exit 0
 fi

@@ -1,6 +1,6 @@
 # 支持的 AI 智能体（16 种具名 + 1 个通用兜底）
 
-`scripts/harness-init.sh` 自动检测当前 AI 编码智能体，生成对应的入口文件。
+`scripts/harness` 自动检测当前 AI 编码智能体，生成对应的入口文件。
 始终额外生成 `AGENTS.md` 作为跨平台兜底（但当检测到的智能体入口恰好为 `AGENTS.md`——如 Codex——时，二者合一，不重复生成）。
 
 这是 **harness-init** 的核心能力之一：Harness Engineering "入口是力量的接口"——无论你用哪种 AI 编码工具，harness 都能自适应生成正确的入口文件，确保工程约束被读到。
@@ -40,16 +40,16 @@
 ## 手动指定
 
 ```bash
-bash scripts/harness-init.sh --agent cursor      # 生成 .cursorrules
-bash scripts/harness-init.sh --agent copilot     # 生成 .github/copilot-instructions.md
-bash scripts/harness-init.sh --agent claude-code # 生成 CLAUDE.md
-bash scripts/harness-init.sh --list-agents       # 查看全部
+bash scripts/harness init --agent cursor      # 生成 .cursorrules
+bash scripts/harness init --agent copilot     # 生成 .github/copilot-instructions.md
+bash scripts/harness init --agent claude-code # 生成 CLAUDE.md
+bash scripts/harness init --list-agents       # 查看全部
 ```
 
 ## 切换智能体
 
-已初始化的项目可通过 `harness-update.sh` 切换：
+已初始化的项目可通过 `harness update` 切换：
 
 ```bash
-bash scripts/harness-update.sh --agent cursor --update-entry
+bash scripts/harness update --agent cursor --update-entry
 ```

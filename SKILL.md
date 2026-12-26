@@ -46,6 +46,7 @@ bash <harness-init路径>/scripts/harness init [<目标项目根>] [--single|--m
 ```
 
 > 目标默认当前目录；形态/智能体参数可选（自动判断）；幂等安全。
+> 其他子命令：`harness status|validate|doctor|update|uninstall`，均支持 `--help` 查看选项。
 
 ## 形态判断
 
@@ -153,7 +154,7 @@ bash <harness-init路径>/scripts/harness init [<目标项目根>] [--single|--m
 - 校验：registry 单元数 == totalUnits；引用的路径/入口与源码一致；不把密钥、内网地址写入任何文件
 - team-standard.md §0 不含有 `<占位>`（N/A 除外）；常用命令已填真实可执行命令
 - 入口文件与 team-standard.md §0 信息一致
-- **自动校验**：运行 `bash scripts/harness validate <目标>` 做完整性校验，运行 `bash scripts/harness doctor <目标> --fix` 自动修复可修复项
+- **自动校验**：运行 `bash <skill路径>/scripts/harness validate <目标>` 做完整性校验，运行 `bash <skill路径>/scripts/harness doctor <目标> --fix` 自动修复可修复项
 
 ### 5. 汇报
 
