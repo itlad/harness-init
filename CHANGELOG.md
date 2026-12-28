@@ -9,6 +9,9 @@
 
 ### 🐛 Bug 修复
 
+- **智能体检测修复（关键）**：移除 `detect_agent()` 中 `$HOME/.claude` 检查——该检查将任何安装了 Claude Code 的机器上的非 Claude 智能体都错误识别为 `claude-code`，导致 CodeBuddy 等智能体初始化时生成 `CLAUDE.md` 而非 `CODEBUDDY.md`
+- **新增进程树检测**：替代 `$HOME/.claude` 检查，向上遍历父进程匹配已知 AI 工具进程名，在无法检测时正确回退到 `generic`
+- **SKILL.md AI 自识别指导**：SKILL.md §1 明确要求 AI 根据自身运行环境主动传递 `--agent` 参数（而非盲目信任脚本自动检测），覆盖 16 种智能体的自识别映射
 - **验证脚本 --quiet 模式修复**：修复 `harness-validate.sh` 在 `--quiet` 模式下因 `set -e` 触发误退出的问题（`log_*` 函数中 `&&` 链在条件为假时返回非零退出码）
 - **占位检查正则修复**：移除 `harness-validate.sh` 和 `harness-doctor.sh` 中 `<single|multi>` 模式，避免 `|` 被 grep -E 解释为正则"或"导致误匹配
 - **智能体检测精度提升**：环境变量匹配改用 `^VARNAME=` 锚定模式（如 `^CLAUDE_CODE=`），避免 `ANTHROPIC_API_KEY` 等相似环境变量导致误判

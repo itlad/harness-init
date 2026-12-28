@@ -66,7 +66,27 @@ bash <harness-init路径>/scripts/harness init [<目标项目根>] [--single|--m
 
 ### 1. 建骨架
 
-**不传 `--agent`**：信任脚本自动检测当前智能体。除非用户在触发语中明确指定智能体（如"用 Cursor 初始化 harness"→ `--agent cursor`）。
+**智能体识别（关键）**：你（AI）需要根据当前运行环境判断自己是什么智能体，通过 `--agent` 参数传给脚本。不要盲目信任脚本的自动检测——脚本只能检测环境变量和已有配置目录，某些智能体（如 CodeBuddy）可能不设置环境变量，导致检测失败。
+
+- 你在 **Claude Code** 中 → `--agent claude-code`
+- 你在 **CodeBuddy** 中 → `--agent codebuddy`
+- 你在 **Cursor** 中 → `--agent cursor`
+- 你在 **Windsurf** 中 → `--agent windsurf`
+- 你在 **Qoder** 中 → `--agent qoder`
+- 你在 **Cline** 中 → `--agent cline`
+- 你在 **Aider** 中 → `--agent aider`
+- 你在 **Continue** 中 → `--agent continue`
+- 你在 **Cody** 中 → `--agent cody`
+- 你在 **Trae** 中 → `--agent trae`
+- 你在 **Amazon Q Developer** 中 → `--agent amazon-q`
+- 你在 **Gemini Code Assist** 中 → `--agent gemini`
+- 你在 **Augment Code** 中 → `--agent augment`
+- 你在 **Replit** 中 → `--agent replit`
+- 你在 **Codex (OpenAI)** 中 → `--agent codex`
+- 你在 **GitHub Copilot** 中 → `--agent copilot`
+- **无法确定当前智能体**时：不传 `--agent`，信任脚本自动检测
+
+如果用户在触发语中明确指定了智能体（如"用 Cursor 初始化 harness"），以用户指定的为准（`--agent cursor`）。
 深嵌套多仓库项目（如 `group/subgroup/service/.git`）使用 `--multi-depth 4` 或更大值确保全部检测到。
 
 执行脚本（默认：`bash <skill路径>/scripts/harness init`；指定目录：`bash <skill路径>/scripts/harness init <目标目录>`），或确认目标已有骨架（`.harness/` 存在）后跳过。目标目录取当前工作目录（skill 触发时的 cwd）；触发语中已指定目录时用指定目录。脚本路径：取 SKILL.md 所在目录，拼接 `scripts/harness`。

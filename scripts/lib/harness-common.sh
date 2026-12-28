@@ -156,23 +156,25 @@ is_valid_agent() {
 detect_agent() {
   local target="${1:-}"
 
-  # 1) 环境变量特征匹配（精确匹配优先，避免误判）
-  if env | grep -qi '^CLAUDE_CODE_';           then echo "claude-code"; return 0; fi
-  if env | grep -qi '^CURSOR_';                then echo "cursor";      return 0; fi
-  if env | grep -qi '^CODEX_\|^OPENAI_CODEX';  then echo "codex";       return 0; fi
-  if env | grep -qi '^WINDSURF_';              then echo "windsurf";    return 0; fi
-  if env | grep -qi '^CODEBUDDY_';             then echo "codebuddy";   return 0; fi
-  if env | grep -qi '^QODER_';                 then echo "qoder";       return 0; fi
-  if env | grep -qi '^COPILOT_';               then echo "copilot";     return 0; fi
-  if env | grep -qi '^CLINE_';                 then echo "cline";       return 0; fi
-  if env | grep -qi '^AIDER_';                 then echo "aider";       return 0; fi
-  if env | grep -qi '^CONTINUE_';              then echo "continue";    return 0; fi
-  if env | grep -qi '^CODY_\|^SOURCEGRAPH_';   then echo "cody";        return 0; fi
-  if env | grep -qi '^TRAE_';                  then echo "trae";        return 0; fi
-  if env | grep -qi '^AMAZON_Q_\|^AWS_CODEWHISPERER'; then echo "amazon-q"; return 0; fi
-  if env | grep -qi '^GEMINI_';                then echo "gemini";      return 0; fi
-  if env | grep -qi '^AUGMENT_';               then echo "augment";     return 0; fi
-  if env | grep -qi '^REPLIT_';                then echo "replit";      return 0; fi
+  # 1) 环境变量特征匹配（^ 锚定到行首 = 只匹配变量名，避免误判变量值）
+  #    ⚠ 禁止模糊匹配：ANTHROPIC_API_KEY 是 API 密钥不是智能体标识，GOOGLE_CLOUD 是
+  #       GCP 平台变量不是 Gemini 标识——这些都不应出现在 agent 检测中。
+  if env | grep -qi '^CLAUDE_CODE';           then echo "claude-code"; return 0; fi
+  if env | grep -qi '^CURSOR';                then echo "cursor";      return 0; fi
+  if env | grep -qi '^CODEX\|^OPENAI_CODEX';  then echo "codex";       return 0; fi
+  if env | grep -qi '^WINDSURF';              then echo "windsurf";    return 0; fi
+  if env | grep -qi '^CODEBUDDY';             then echo "codebuddy";   return 0; fi
+  if env | grep -qi '^QODER';                 then echo "qoder";       return 0; fi
+  if env | grep -qi '^COPILOT';               then echo "copilot";     return 0; fi
+  if env | grep -qi '^CLINE';                 then echo "cline";       return 0; fi
+  if env | grep -qi '^AIDER';                 then echo "aider";       return 0; fi
+  if env | grep -qi '^CONTINUE';              then echo "continue";    return 0; fi
+  if env | grep -qi '^CODY\|^SOURCEGRAPH';    then echo "cody";        return 0; fi
+  if env | grep -qi '^TRAE';                  then echo "trae";        return 0; fi
+  if env | grep -qi '^AMAZON_Q\|^AWS_CODEWHISPERER'; then echo "amazon-q"; return 0; fi
+  if env | grep -qi '^GEMINI';                then echo "gemini";      return 0; fi
+  if env | grep -qi '^AUGMENT';               then echo "augment";     return 0; fi
+  if env | grep -qi '^REPLIT';                then echo "replit";      return 0; fi
 
   # 2) 目标项目已有智能体配置目录（如果提供了 target）
   if [ -n "$target" ]; then
@@ -238,8 +240,32 @@ detect_agent() {
   if [ -f ".continuerc.json" ];then echo "continue";    return 0; fi
   if [ -f ".replit" ];         then echo "replit";      return 0; fi
 
-  # 3.5) 用户主目录已有 Claude Code 配置（比项目配置更可靠的兜底标识）
-  if [ -d "$HOME/.claude" ]; then echo "claude-code"; return 0; fi
+  # 3.5) 当前进程树检测（检查父进程/调用链中是否有已知 AI 工具）
+  # ppid 链：对 bash/sh 脚本，$PPID 是调用脚本的进程；对直接调用，$$ 是当前进程
+  local _ppid="$PPID"
+  local _pname=""
+  # 向上遍历最多 5 层父进程
+  for _ in 1 2 3 4 5; do
+    _pname="$(ps -o comm= -p "$_ppid" 2>/dev/null || true)"
+    case "$_pname" in
+      *claude*)      echo "claude-code"; return 0 ;;
+      *codebuddy*)   echo "codebuddy";   return 0 ;;
+      *cursor*)      echo "cursor";      return 0 ;;
+      *windsurf*)    echo "windsurf";    return 0 ;;
+      *qoder*)       echo "qoder";       return 0 ;;
+      *cline*)       echo "cline";       return 0 ;;
+      *aider*)       echo "aider";       return 0 ;;
+      *continue*)    echo "continue";    return 0 ;;
+      *copilot*)     echo "copilot";     return 0 ;;
+      *cody*)        echo "cody";        return 0 ;;
+      *trae*)        echo "trae";        return 0 ;;
+      *gemini*)      echo "gemini";      return 0 ;;
+      *augment*)     echo "augment";     return 0 ;;
+      *replit*)      echo "replit";      return 0 ;;
+    esac
+    _ppid="$(ps -o ppid= -p "$_ppid" 2>/dev/null || true)"
+    [ -n "$_ppid" ] && [ "$_ppid" -gt 1 ] || break
+  done
 
   # 4) 兜底
   echo "generic"
