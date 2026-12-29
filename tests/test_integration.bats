@@ -5,7 +5,7 @@
 setup() {
   TEST_ROOT="$(mktemp -d)"
   export TEST_ROOT
-  HARNESS="${BATS_TEST_DIRNAME}/../scripts/harness"
+  HARNESS="${BATS_TEST_DIRNAME}/../scripts/harness.sh"
   export NO_COLOR=1 NO_EMOJI=1
 }
 

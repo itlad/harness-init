@@ -4,7 +4,7 @@
 # 分析产出、活跃 worktree、各仓库 git 状态、最近存档。
 #
 # 用法：
-#   bash harness status [<目标项目根>] [选项]
+#   bash harness.sh status [<目标项目根>] [选项]
 #     不带 <目标项目根> 时默认以当前目录为目标。
 #
 # 选项：
@@ -87,7 +87,7 @@ harness status —— Harness 状态查看
 一目了然地展示 Harness 工作区当前状态。
 
 用法：
-  bash harness status [<目标项目根>] [选项]
+  bash harness.sh status [<目标项目根>] [选项]
 
 选项：
   --short, -s        精简模式：每节一行摘要
@@ -151,10 +151,10 @@ H="$TARGET/.harness"
 
 if [ ! -d "$H" ]; then
   if $AS_JSON; then
-    echo '{"status":"not_initialized","harness_dir":"'$H'","message":".harness 目录不存在，请先运行 scripts/harness init"}'
+    echo '{"status":"not_initialized","harness_dir":"'$H'","message":".harness 目录不存在，请先运行 scripts/harness.sh init"}'
   else
     echo "$(red '✗') .harness 目录不存在（${TARGET}/.harness）"
-    echo "  请先运行 $(dim 'bash scripts/harness init') 初始化。"
+    echo "  请先运行 $(dim 'bash scripts/harness.sh init') 初始化。"
   fi
   exit 3
 fi

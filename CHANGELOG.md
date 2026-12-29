@@ -18,7 +18,7 @@
 
 ### 🔧 工程优化
 
-- **CLI 架构重构**：统一为 docker 风格子命令入口（`bash scripts/harness <cmd>`），子命令实现迁移至 `scripts/libexec/`（对标 pyenv/rbenv/nodenv 的 libexec 派发模式），文件数从 19 减至 10（-47%）
+- **CLI 架构重构**：统一为 docker 风格子命令入口（`bash scripts/harness.sh <cmd>`），子命令实现迁移至 `scripts/libexec/`（对标 pyenv/rbenv/nodenv 的 libexec 派发模式），文件数从 19 减至 10（-47%）
 - **Windows 启动器精简**：从 12 个（6×2）减至 2 个（`harness.bat` + `harness.ps1`），统一通过 `harness` 入口派发
 - **新增卸载功能**：`harness uninstall`（含 .bat/.ps1 启动器），支持 `--dry-run`（默认预览）/`--force`（确认执行），自动备份非 harness 生成的入口文件
 - **Bash 版本前置检查**：`harness-common.sh` 在脚本启动时检查 Bash 4+，不满足则给出明确提示和安装指导

@@ -13,6 +13,7 @@
 **原因**：macOS 自带的 `/bin/bash` 是 3.x 版本，harness-init 脚本需要 Bash 4+。
 
 **解决**：
+
 ```bash
 # 用 Homebrew 安装新版 Bash
 brew install bash
@@ -30,6 +31,7 @@ brew install bash
 **症状**：运行 `.bat` 或 `.ps1` 启动器时提示安装 Git 或 WSL。
 
 **解决**：
+
 1. **推荐**：安装 [Git for Windows](https://git-scm.com)（自带 Git Bash，安装即用）
 2. **备选**：启用 WSL —— PowerShell 管理员模式运行 `wsl --install`
 3. **WSL 用户注意**：建议在 WSL 内部直接运行 `.sh` 脚本，避免路径转换问题
@@ -50,8 +52,9 @@ brew install bash
 
 **解决**：harness-init v1.0.0+ 默认扫描深度为 3 层，覆盖 `项目根/group/service/.git` 结构。
 如果仍然未被检测到，可使用 `--multi-depth` 参数增加扫描深度：
+
 ```bash
-bash scripts/harness init --multi --multi-depth 4
+bash scripts/harness.sh init --multi --multi-depth 4
 ```
 
 ### 智能体检测为 generic（未识别到当前 AI 工具）
@@ -61,9 +64,10 @@ bash scripts/harness init --multi --multi-depth 4
 **原因**：脚本自动检测依赖环境变量、已有配置目录和进程树，当这些信号均缺失时回退到 `generic`。
 
 **解决**：
+
 1. **推荐**：在 AI 会话中触发初始化，AI 会自识别并自动传入 `--agent` 参数
-2. **手动指定**：`bash scripts/harness init --agent codebuddy`
-3. **查看列表**：`bash scripts/harness init --list-agents`
+2. **手动指定**：`bash scripts/harness.sh init --agent codebuddy`
+3. **查看列表**：`bash scripts/harness.sh init --list-agents`
 
 ### 初始化后 AI 没有自动填充 registry
 
@@ -82,8 +86,9 @@ bash scripts/harness init --multi --multi-depth 4
 **症状**：`progress.md` 或 `knowledge/` 文件中仍有 `<项目名>`、`<N>` 等占位符。
 
 **解决**：
+
 1. 在 AI 会话中说「填充 harness 信息」让 AI 自动替换
-2. 或运行 `bash scripts/harness validate --skip-knowledge` 查看哪些文件仍有占位
+2. 或运行 `bash scripts/harness.sh validate --skip-knowledge` 查看哪些文件仍有占位
 3. 手动编辑对应文件填入实际内容
 
 ---
@@ -95,10 +100,12 @@ bash scripts/harness init --multi --multi-depth 4
 **症状**：`git worktree add` 失败，提示分支名已存在。
 
 **解决**：这是幂等保护——同一需求的 `setup` 已执行过。用以下命令查看状态：
+
 ```bash
 bash .harness/scripts/git-worktree.sh list    # 查看所有 worktree
 bash .harness/scripts/git-worktree.sh status  # 总览
 ```
+
 若确实需要重建，先 `remove` 再 `setup`。
 
 ### 合并依赖分支时冲突
@@ -106,6 +113,7 @@ bash .harness/scripts/git-worktree.sh status  # 总览
 **症状**：`setup` 中 merge 依赖分支时出现冲突。
 
 **解决**：
+
 1. 进入对应 worktree 目录
 2. `git status` 查看冲突文件
 3. 手动解决冲突后 `git add` + `git commit`
@@ -116,6 +124,7 @@ bash .harness/scripts/git-worktree.sh status  # 总览
 **症状**：`harness doctor` 提示 worktree 处于 detached HEAD。
 
 **解决**：
+
 ```bash
 cd <worktree目录>
 git checkout -b <需求分支名>   # 基于当前 HEAD 创建分支
@@ -154,9 +163,10 @@ git checkout -b <需求分支名>   # 基于当前 HEAD 创建分支
 **原因**：默认不更新入口文件（保护用户修改）。
 
 **解决**：
+
 ```bash
-bash scripts/harness update --update-entry     # 刷新内容
-bash scripts/harness update --all              # 全部强制更新
+bash scripts/harness.sh update --update-entry     # 刷新内容
+bash scripts/harness.sh update --all              # 全部强制更新
 ```
 
 ### harness-usage.md 内容与 init 时不一致
@@ -164,18 +174,19 @@ bash scripts/harness update --all              # 全部强制更新
 **症状**：`harness-usage.md` 的内容与 init 时生成的不同（如 registry 字段说明不同）。
 
 **解决**：v1.0.0+ 已统一 `harness-usage.md` 的生成模板。用以下命令更新：
+
 ```bash
-bash scripts/harness update --update-usage --force
+bash scripts/harness.sh update --update-usage --force
 ```
 
 ---
 
 ## 通用排查流程
 
-1. **运行诊断**：`bash scripts/harness doctor` — 全面健康检查，覆盖环境/结构/注册表/知识库/入口/Git/项目对比
-2. **运行校验**：`bash scripts/harness validate` — 快速完整性检查，退出码区分 4 级
-3. **查看状态**：`bash scripts/harness status` — 概览全貌
-4. **自动修复**：`bash scripts/harness doctor --fix` — 尝试自动修复可修复的问题
+1. **运行诊断**：`bash scripts/harness.sh doctor` — 全面健康检查，覆盖环境/结构/注册表/知识库/入口/Git/项目对比
+2. **运行校验**：`bash scripts/harness.sh validate` — 快速完整性检查，退出码区分 4 级
+3. **查看状态**：`bash scripts/harness.sh status` — 概览全貌
+4. **自动修复**：`bash scripts/harness.sh doctor --fix` — 尝试自动修复可修复的问题
 5. **如仍无法解决**：请提交 [GitHub Issue](https://github.com/itlad/harness-init/issues)，附上以下信息：
    - 操作系统与版本
    - `harness-init --version` 输出

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # harness init —— 初始化 AI 工程化配置
-# 可独立执行：bash libexec/harness-init [选项]
-# 也可通过派发器：harness init [选项]
+# 可独立执行：bash libexec/harness-init.sh [选项]
+# 也可通过派发器：harness.sh init [选项]
 #
 # 用法：
-#   harness init [<目标项目根>] [--single|--multi] [--agent <智能体>] [--list-agents]
+#   harness.sh init [<目标项目根>] [--single|--multi] [--agent <智能体>] [--list-agents]
 #     不带 <目标项目根> 时默认以「当前目录」为目标项目根。
 #     --single  单 git 仓库（仓库内部按模块/分包组织）
 #     --multi   多 git 仓库（每仓库一个开发单元；可配合 --multi-depth 设置扫描深度）
@@ -22,7 +22,7 @@ if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
   cat <<HELP
 harness init —— 初始化 AI 工程化配置
 
-用法: harness init [目标目录] [选项]
+用法: harness.sh init [目标目录] [选项]
 
 选项:
   --single            单仓库模式（仓库内多个模块/分包）
@@ -32,10 +32,10 @@ harness init —— 初始化 AI 工程化配置
   --list-agents       列出所有支持的智能体
 
 示例:
-  harness init                              # 当前目录，自动检测
-  harness init ~/my-project --multi         # 指定目录，多仓库
-  harness init ~/my-project --agent cursor  # 指定智能体
-  harness init --list-agents                # 查看智能体列表
+  harness.sh init                              # 当前目录，自动检测
+  harness.sh init ~/my-project --multi         # 指定目录，多仓库
+  harness.sh init ~/my-project --agent cursor  # 指定智能体
+  harness.sh init --list-agents                # 查看智能体列表
 HELP
   exit 0
 fi

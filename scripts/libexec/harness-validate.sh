@@ -4,7 +4,7 @@
 # 注册表一致、脚本可执行，并在发现问题时以非 0 退出码退出。
 #
 # 用法：
-#   bash harness validate [<目标项目根>] [选项]
+#   bash harness.sh validate [<目标项目根>] [选项]
 #     不带 <目标项目根> 时默认以当前目录为目标。
 #
 # 选项：
@@ -65,7 +65,7 @@ show_help() {
 harness validate —— 校验 Harness 配置完整性
 
 用法：
-  bash harness validate [<目标项目根>] [选项]
+  bash harness.sh validate [<目标项目根>] [选项]
 
 选项：
   --quiet            安静模式：只输出错误，校验通过则不输出
@@ -128,10 +128,10 @@ log_pass()    { local f="$1" m="$2"; if [ "$AS_JSON" = false ] && ! $QUIET; then
 
 if [ ! -d "$H" ]; then
   if $AS_JSON; then
-    echo '{"status":"not_initialized","harness_dir":"'$H'","errors":[{"severity":"error","file":"N/A","message":".harness 目录不存在，请先运行 scripts/harness init 初始化"}]}'
+    echo '{"status":"not_initialized","harness_dir":"'$H'","errors":[{"severity":"error","file":"N/A","message":".harness 目录不存在，请先运行 scripts/harness.sh init 初始化"}]}'
   else
     echo "✗ .harness 目录不存在（${TARGET}/.harness）"
-    echo "  请先运行 scripts/harness init 初始化。"
+    echo "  请先运行 scripts/harness.sh init 初始化。"
   fi
   exit 3
 fi

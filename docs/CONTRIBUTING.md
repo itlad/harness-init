@@ -13,7 +13,8 @@
 ### 报告问题
 
 在 [GitHub Issues](https://github.com/itlad/harness-init/issues) 提交，包含：
-1. harness-init 版本（`bash scripts/harness --version`）
+
+1. harness-init 版本（`bash scripts/harness.sh --version`）
 2. 操作系统与 shell 版本
 3. 复现步骤与预期/实际行为
 4. 如有条件，附上 `harness doctor --json` 输出
@@ -21,6 +22,7 @@
 ### 功能建议
 
 在 Issue 中描述：
+
 1. 希望解决的问题
 2. 建议的实现方案
 3. 对其他功能的影响
@@ -50,17 +52,17 @@ harness-init/
 │   ├── examples.md
 │   └── CONTRIBUTING.md   # 本文件
 ├── scripts/
-│   ├── harness               # CLI 统一入口（派发器）
+│   ├── harness.sh             # CLI 统一入口（派发器）
 │   ├── harness.bat / .ps1     # Windows 启动器
 │   ├── lib/
 │   │   └── harness-common.sh  # 公共函数库
 │   └── libexec/               # 子命令实现（对标 pyenv/rbenv）
-│       ├── harness-init
-│       ├── harness-status
-│       ├── harness-validate
-│       ├── harness-doctor
-│       ├── harness-update
-│       └── harness-uninstall
+│       ├── harness-init.sh
+│       ├── harness-status.sh
+│       ├── harness-validate.sh
+│       ├── harness-doctor.sh
+│       ├── harness-update.sh
+│       └── harness-uninstall.sh
 ├── references/           # 按需加载的参考文档
 │   ├── agents.md         # 16 种智能体详情
 │   └── language-baselines.md  # 语言/框架/构建系统映射
@@ -104,6 +106,7 @@ harness-init/
 ## Commit 约定
 
 遵循 [Conventional Commits](https://www.conventionalcommits.org/)：
+
 - `feat:` — 新功能
 - `fix:` — 问题修复
 - `docs:` — 文档变更

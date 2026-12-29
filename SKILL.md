@@ -22,13 +22,13 @@ allowed-tools: Bash Read Write Edit
 - **初始化 harness** / **落地 AI 工程化配置** / **为 `<项目>` 建 harness** / **harness-init 一下** / **新项目/新仓库组上线前搭 AI 工作区**
 - 目标目录默认为当前工作目录，也可在触发语中直接指定（如"为 ~/my-project 落地 AI 工程化配置"）
 - **如果目标目录已有 `.harness/` 目录，跳过第 1 步，直接从第 2 步（扫描填充）开始**
-- 用户说「列出支持的智能体」时，执行 `bash scripts/harness init --list-agents` 并展示结果，不需走完整初始化流程
-- 用户询问版本时，执行 `bash scripts/harness --version`
+- 用户说「列出支持的智能体」时，执行 `bash scripts/harness.sh init --list-agents` 并展示结果，不需走完整初始化流程
+- 用户询问版本时，执行 `bash scripts/harness.sh --version`
 
 ## 目录结构
 
 - `SKILL.md` — 本文件；`README.md` — 面向人的使用手册
-- `scripts/harness` — CLI 统一入口（`harness init|status|validate|doctor|update|uninstall`）
+- `scripts/harness.sh` — CLI 统一入口（`harness init|status|validate|doctor|update|uninstall`）
 - `scripts/lib/` — `harness-common.sh`（公共库）；`scripts/libexec/` — 子命令实现（对标 pyenv）
 - `references/` — 按需加载的参考（`agents.md` / `language-baselines.md`）
 - `assets/` — 输出资产（`standards/` + `analysis/` + `requirements/` + `assets/scripts/git-worktree.sh`），原样复制到目标项目
@@ -40,10 +40,10 @@ allowed-tools: Bash Read Write Edit
 
 ## 使用方式
 
-> 本文件后续出现的 `scripts/harness` 均相对本 skill 根目录（即 `SKILL.md` 所在目录）；执行时以该目录为基准解析为绝对路径。
+> 本文件后续出现的 `scripts/harness.sh` 均相对本 skill 根目录（即 `SKILL.md` 所在目录）；执行时以该目录为基准解析为绝对路径。
 
 ```bash
-bash scripts/harness init [<目标项目根>] [--single|--multi] [--multi-depth <N>] [--agent <智能体>]
+bash scripts/harness.sh init [<目标项目根>] [--single|--multi] [--multi-depth <N>] [--agent <智能体>]
 ```
 
 > 目标默认当前目录；形态/智能体参数可选（自动判断）；幂等安全。`--multi-depth` 仅接受正整数（1-99）。
@@ -72,7 +72,7 @@ bash scripts/harness init [<目标项目根>] [--single|--multi] [--multi-depth 
 如果用户在触发语中明确指定了智能体（如"用 Cursor 初始化 harness"），以用户指定的为准（`--agent cursor`）。
 深嵌套多仓库项目（如 `group/subgroup/service/.git`）使用 `--multi-depth 4` 或更大值确保全部检测到。
 
-执行脚本（默认：`bash scripts/harness init`；指定目录：`bash scripts/harness init <目标目录>`），或确认目标已有骨架（`.harness/` 存在）后跳过。目标目录取当前工作目录（skill 触发时的 cwd）；触发语中已指定目录时用指定目录。脚本路径：取 SKILL.md 所在目录，拼接 `scripts/harness`（见「使用方式」的路径约定）。
+执行脚本（默认：`bash scripts/harness.sh init`；指定目录：`bash scripts/harness.sh init <目标目录>`），或确认目标已有骨架（`.harness/` 存在）后跳过。目标目录取当前工作目录（skill 触发时的 cwd）；触发语中已指定目录时用指定目录。脚本路径：取 SKILL.md 所在目录，拼接 `scripts/harness.sh`（见「使用方式」的路径约定）。
 
 **已有入口文件处理**：脚本会自动检测——如果项目已有自己写的 `CLAUDE.md` / `.cursorrules` 等入口文件（非 harness 生成），脚本将其备份为 `<原名>.harness-backup-<时间戳>`，并提示用户将原有约定合并到新入口或 `team-standard.md` §0。AGENTS.md 兜底则由 harness 直接生成。
 
@@ -159,7 +159,7 @@ bash scripts/harness init [<目标项目根>] [--single|--multi] [--multi-depth 
 - 校验：registry 单元数 == totalUnits；引用的路径/入口与源码一致；不把密钥、内网地址写入任何文件
 - team-standard.md §0 不含有 `<占位>`（N/A 除外）；常用命令已填真实可执行命令
 - 入口文件与 team-standard.md §0 信息一致
-- **自动校验**：运行 `bash scripts/harness validate <目标>` 做完整性校验，运行 `bash scripts/harness doctor <目标> --fix` 自动修复可修复项
+- **自动校验**：运行 `bash scripts/harness.sh validate <目标>` 做完整性校验，运行 `bash scripts/harness.sh doctor <目标> --fix` 自动修复可修复项
 
 ### 5. 汇报
 

@@ -4,7 +4,7 @@
 # Git/worktree 状态、注册表与实际项目对比、知识库填充状态，并给出修复建议。
 #
 # 用法：
-#   bash harness doctor [<目标项目根>] [选项]
+#   bash harness.sh doctor [<目标项目根>] [选项]
 #     不带 <目标项目根> 时默认以当前目录为目标。
 #
 # 选项：
@@ -77,7 +77,7 @@ harness doctor —— Harness 诊断工具
 对目标项目的 Harness 配置做全面健康检查并给出修复建议。
 
 用法：
-  bash harness doctor [<目标项目根>] [选项]
+  bash harness.sh doctor [<目标项目根>] [选项]
 
 选项：
   --quick       快速诊断：跳过耗时检查（项目对比、worktree 状态）
@@ -219,10 +219,10 @@ for f in $REQUIRED_FILES; do
     if [ -s "$H/$f" ]; then
       add_diag PASS harness "文件: ${f}" "存在且非空" ""
     else
-      add_diag WARN harness "文件: ${f}" "存在但为空文件" "检查模板复制是否正确，重新运行 scripts/harness init"
+      add_diag WARN harness "文件: ${f}" "存在但为空文件" "检查模板复制是否正确，重新运行 scripts/harness.sh init"
     fi
   else
-    add_diag ERROR harness "文件: ${f}" "缺失" "重新运行 scripts/harness init 补齐（幂等操作）"
+    add_diag ERROR harness "文件: ${f}" "缺失" "重新运行 scripts/harness.sh init 补齐（幂等操作）"
   fi
 done
 
@@ -325,7 +325,7 @@ if $HAS_REGISTRY; then
     fi
   fi
 else
-  add_diag ERROR registry "注册表" "registry.yaml 不存在" "运行 scripts/harness init 初始化，然后让 AI 填充"
+  add_diag ERROR registry "注册表" "registry.yaml 不存在" "运行 scripts/harness.sh init 初始化，然后让 AI 填充"
 fi
 
 # ══════════════════════════════════════════════════════════════
@@ -353,10 +353,10 @@ for kf in knowledge/project-overview.md knowledge/architecture.md knowledge/proj
         add_diag PASS knowledge "${kf}" "已填充，无占位符" ""
       fi
     else
-      add_diag WARN knowledge "${kf}" "存在但为空" "让 AI 扫描项目后填充，或运行 scripts/harness init 重新生成骨架"
+      add_diag WARN knowledge "${kf}" "存在但为空" "让 AI 扫描项目后填充，或运行 scripts/harness.sh init 重新生成骨架"
     fi
   else
-    add_diag ERROR knowledge "${kf}" "缺失" "重新运行 scripts/harness init 补齐"
+    add_diag ERROR knowledge "${kf}" "缺失" "重新运行 scripts/harness.sh init 补齐"
   fi
 done
 
@@ -388,13 +388,13 @@ for pattern in $ENTRY_PATTERNS; do
     if [ -s "$TARGET/$pattern" ]; then
       add_diag PASS entry "${pattern}" "入口文件存在且非空" ""
     else
-      add_diag WARN entry "${pattern}" "入口文件存在但为空" "重新运行 scripts/harness init 或 scripts/harness update"
+      add_diag WARN entry "${pattern}" "入口文件存在但为空" "重新运行 scripts/harness.sh init 或 scripts/harness.sh update"
     fi
   fi
 done
 
 if [ "$ENTRY_FOUND" -eq 0 ]; then
-  add_diag ERROR entry "入口文件" "未找到任何 AI 入口文件" "运行 scripts/harness init 生成入口文件"
+  add_diag ERROR entry "入口文件" "未找到任何 AI 入口文件" "运行 scripts/harness.sh init 生成入口文件"
 fi
 
 # AGENTS.md 兜底
@@ -402,10 +402,10 @@ if [ -f "$TARGET/AGENTS.md" ]; then
   if [ -s "$TARGET/AGENTS.md" ]; then
     add_diag PASS entry "AGENTS.md" "兜底入口存在且非空" ""
   else
-    add_diag WARN entry "AGENTS.md" "兜底入口存在但为空" "重新运行 scripts/harness init 或 scripts/harness update"
+    add_diag WARN entry "AGENTS.md" "兜底入口存在但为空" "重新运行 scripts/harness.sh init 或 scripts/harness.sh update"
   fi
 else
-  add_diag WARN entry "AGENTS.md" "缺少跨平台兜底 AGENTS.md" "运行 scripts/harness init 或 scripts/harness update --update-entry"
+  add_diag WARN entry "AGENTS.md" "缺少跨平台兜底 AGENTS.md" "运行 scripts/harness.sh init 或 scripts/harness.sh update --update-entry"
 fi
 
 # 多入口文件检测（可能在不同智能体间切换导致残留）
@@ -609,10 +609,10 @@ fi
 # 前置检查
 if [ ! -d "$H" ]; then
   if $AS_JSON; then
-    echo '{"target":"'$TARGET'","harness_dir":"'$H'","severity":"not_initialized","summary":{"total_checks":1,"passed":0,"warnings":0,"errors":1},"checks":[{"level":"ERROR","category":"harness","check":".harness 存在","message":".harness 目录不存在","suggestion":"运行 bash scripts/harness init 初始化"}]}'
+    echo '{"target":"'$TARGET'","harness_dir":"'$H'","severity":"not_initialized","summary":{"total_checks":1,"passed":0,"warnings":0,"errors":1},"checks":[{"level":"ERROR","category":"harness","check":".harness 存在","message":".harness 目录不存在","suggestion":"运行 bash scripts/harness.sh init 初始化"}]}'
   else
     echo "$(red '✗') .harness 目录不存在（${TARGET}/.harness）"
-    echo "  请先运行 $(dim 'bash scripts/harness init') 初始化。"
+    echo "  请先运行 $(dim 'bash scripts/harness.sh init') 初始化。"
   fi
   exit 3
 fi

@@ -4,7 +4,7 @@
 # 支持增量更新、差异预览、强制覆盖，并可重新生成智能体入口文件。
 #
 # 用法：
-#   bash harness update [<目标项目根>] [选项]
+#   bash harness.sh update [<目标项目根>] [选项]
 #     不带 <目标项目根> 时默认以当前目录为目标。
 #     不带选项时：仅更新通用模板文件（standards/、scripts/、requirements/、analysis/），
 #     已存在的文件默认跳过（幂等安全）。
@@ -41,7 +41,7 @@ harness update —— 更新已有项目的 Harness 配置
 将 harness-init 模板源中的最新版规范/脚本同步到目标项目的 .harness/。
 
 用法：
-  bash harness update [<目标项目根>] [选项]
+  bash harness.sh update [<目标项目根>] [选项]
 
 选项：
   --check            预览模式：只显示哪些文件会被更新，不实际写入
