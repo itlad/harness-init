@@ -152,28 +152,7 @@ output_json() {
 JSONEOF
 }
 
-# ── 前置检查 ──────────────────────────────────────────────────
-
-if [ ! -d "$H" ]; then
-  if $AS_JSON; then
-    echo '{"target":"'$TARGET'","harness_dir":"'$H'","severity":"not_initialized","summary":{"total_checks":1,"passed":0,"warnings":0,"errors":1},"checks":[{"level":"ERROR","category":"harness","check":".harness 存在","message":".harness 目录不存在","suggestion":"运行 bash scripts/harness init 初始化"}]}'
-  else
-    echo "$(red '✗') .harness 目录不存在（${TARGET}/.harness）"
-    echo "  请先运行 $(dim 'bash scripts/harness init') 初始化。"
-  fi
-  exit 3
-fi
-
-if ! $AS_JSON; then
-  echo "█ $(bold 'harness-doctor') → ${TARGET}"
-  echo
-  echo "  $(dim 'Harness 路径'): ${H}"
-  echo
-fi
-
-# ══════════════════════════════════════════════════════════════
-# 诊断类别 1：运行环境
-# ══════════════════════════════════════════════════════════════
+# ── 函数定义（执行逻辑见末尾"主流程入口"）──────────────
 
 category_header() {
   if ! $AS_JSON; then
@@ -183,6 +162,7 @@ category_header() {
   fi
 }
 
+_doctor_check_env() {
 category_header "运行环境"
 
 # Bash 版本
@@ -211,27 +191,9 @@ case "$(uname -s)" in
   *)       add_diag WARN env "操作系统" "$(uname -s)（非主流平台，部分脚本可能不兼容）" "WSL 或 Linux 虚拟机" ;;
 esac
 
-# ── 如果是多仓库模式，检查各仓库 git 状态 ──────────────────
+}
 
-REGISTRY="$H/config/registry.yaml"
-IS_MULTI=false
-HAS_REGISTRY=false
-
-if [ -f "$REGISTRY" ]; then
-  HAS_REGISTRY=true
-  if grep -qE '^[[:space:]]*-[[:space:]]*name:' "$REGISTRY" 2>/dev/null; then
-    UNIT_COUNT=$(grep -cE '^[[:space:]]*-[[:space:]]*name:' "$REGISTRY" 2>/dev/null || echo "0")
-    if [ "$UNIT_COUNT" -gt 1 ]; then
-      IS_MULTI=true
-    fi
-  fi
-  # 单仓库也可能 multi=true，但启发式：超过 1 个 unit 就是 multi
-fi
-
-# ══════════════════════════════════════════════════════════════
-# 诊断类别 2：Harness 结构
-# ══════════════════════════════════════════════════════════════
-
+_doctor_check_structure() {
 category_header "Harness 结构"
 
 REQUIRED_DIRS="config knowledge standards scripts requirements analysis checkpoints"
@@ -280,6 +242,9 @@ fi
 # 诊断类别 3：注册表
 # ══════════════════════════════════════════════════════════════
 
+}
+
+_doctor_check_registry() {
 category_header "注册表"
 
 if $HAS_REGISTRY; then
@@ -367,6 +332,9 @@ fi
 # 诊断类别 4：知识库
 # ══════════════════════════════════════════════════════════════
 
+}
+
+_doctor_check_knowledge() {
 category_header "知识库"
 
 PLACEHOLDER_PATTERNS='<项目名>|<N>|<一句话>|<today>|<占位>|<AI 扫描后填充>|<工作区绝对路径>|<agent>|<prefix>'
@@ -405,6 +373,9 @@ fi
 # 诊断类别 5：入口文件
 # ══════════════════════════════════════════════════════════════
 
+}
+
+_doctor_check_entry() {
 category_header "入口文件"
 
 # 检测当前使用的智能体入口
@@ -446,6 +417,9 @@ fi
 # 诊断类别 6：Git 健康（非 --quick 模式）
 # ══════════════════════════════════════════════════════════════
 
+}
+
+_doctor_check_git() {
 category_header "Git 健康"
 
 if command -v git >/dev/null 2>&1; then
@@ -565,6 +539,9 @@ fi
 # 诊断类别 7：项目对比（注册表 vs 实际）
 # ══════════════════════════════════════════════════════════════
 
+}
+
+_doctor_check_compare() {
 category_header "项目对比"
 
 if $QUICK; then
@@ -623,6 +600,53 @@ else
 fi
 
 # ══════════════════════════════════════════════════════════════
+}
+
+# ══════════════════════════════════════════════════════════════
+# 主流程入口
+# ══════════════════════════════════════════════════════════════
+
+# 前置检查
+if [ ! -d "$H" ]; then
+  if $AS_JSON; then
+    echo '{"target":"'$TARGET'","harness_dir":"'$H'","severity":"not_initialized","summary":{"total_checks":1,"passed":0,"warnings":0,"errors":1},"checks":[{"level":"ERROR","category":"harness","check":".harness 存在","message":".harness 目录不存在","suggestion":"运行 bash scripts/harness init 初始化"}]}'
+  else
+    echo "$(red '✗') .harness 目录不存在（${TARGET}/.harness）"
+    echo "  请先运行 $(dim 'bash scripts/harness init') 初始化。"
+  fi
+  exit 3
+fi
+
+if ! $AS_JSON; then
+  echo "█ $(bold 'harness-doctor') → ${TARGET}"
+  echo
+  echo "  $(dim 'Harness 路径'): ${H}"
+  echo
+fi
+
+# 注册表元数据（各诊断函数共享）
+REGISTRY="$H/config/registry.yaml"
+IS_MULTI=false
+HAS_REGISTRY=false
+if [ -f "$REGISTRY" ]; then
+  HAS_REGISTRY=true
+  if grep -qE '^[[:space:]]*-[[:space:]]*name:' "$REGISTRY" 2>/dev/null; then
+    UNIT_COUNT=$(grep -cE '^[[:space:]]*-[[:space:]]*name:' "$REGISTRY" 2>/dev/null || echo "0")
+    if [ "$UNIT_COUNT" -gt 1 ]; then
+      IS_MULTI=true
+    fi
+  fi
+fi
+
+# 按序调用诊断函数
+_doctor_check_env
+_doctor_check_structure
+_doctor_check_registry
+_doctor_check_knowledge
+_doctor_check_entry
+_doctor_check_git
+_doctor_check_compare
+
 # 汇总报告
 # ══════════════════════════════════════════════════════════════
 

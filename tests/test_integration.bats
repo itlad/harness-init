@@ -244,3 +244,63 @@ teardown() {
   # registry has placeholders so warning exit code 2 is expected; 0 if --skip-registry used
   [ "$status" -ne 1 ]
 }
+
+# ── 新增测试：内容生成器与智能体检测 ─────────────────────────
+
+@test "init: --agent continue generates valid JSON" {
+  run bash "$HARNESS" init "$TEST_ROOT" --agent continue
+  [ "$status" -eq 0 ]
+  [ -f "$TEST_ROOT/.continuerc.json" ]
+  # 必须是合法 JSON
+  python3 -c "import json; json.load(open('$TEST_ROOT/.continuerc.json'))" 2>/dev/null
+  [ "$?" -eq 0 ]
+}
+
+@test "init: --agent replit generates valid TOML-like content" {
+  run bash "$HARNESS" init "$TEST_ROOT" --agent replit
+  [ "$status" -eq 0 ]
+  [ -f "$TEST_ROOT/.replit" ]
+  grep -q 'hidden' "$TEST_ROOT/.replit"
+  grep -q '\.harness' "$TEST_ROOT/.replit"
+}
+
+@test "init: --agent overrides auto-detection" {
+  run bash "$HARNESS" init "$TEST_ROOT" --agent codebuddy
+  [ "$status" -eq 0 ]
+  [ -f "$TEST_ROOT/CODEBUDDY.md" ]
+  [ ! -f "$TEST_ROOT/CLAUDE.md" ]
+}
+
+@test "init: --multi-depth with non-numeric value is rejected" {
+  run bash "$HARNESS" init "$TEST_ROOT" --multi-depth abc
+  [ "$status" -ne 0 ]
+}
+
+@test "init: --agent with invalid name is rejected" {
+  run bash "$HARNESS" init "$TEST_ROOT" --agent nonexistent-agent
+  [ "$status" -ne 0 ]
+}
+
+@test "gen_entry_for_agent: markdown agents use standard template" {
+  source "${BATS_TEST_DIRNAME}/../scripts/lib/harness-common.sh"
+  result="$(gen_entry_for_agent "claude-code" "TestProj")"
+  [[ "$result" == *"统一工作区"* ]]
+  [[ "$result" == *"TestProj"* ]]
+}
+
+@test "gen_entry_for_agent: json agent generates JSON" {
+  source "${BATS_TEST_DIRNAME}/../scripts/lib/harness-common.sh"
+  result="$(gen_entry_for_agent "continue" "TestProj")"
+  [[ "$result" == *'"name"'* ]]
+  [[ "$result" == *'"systemMessage"'* ]]
+  # Verify it is valid JSON
+  echo "$result" | python3 -c "import sys,json; json.load(sys.stdin)" 2>/dev/null
+  [ "$?" -eq 0 ]
+}
+
+@test "gen_entry_for_agent: toml agent generates TOML" {
+  source "${BATS_TEST_DIRNAME}/../scripts/lib/harness-common.sh"
+  result="$(gen_entry_for_agent "replit" "TestProj")"
+  [[ "$result" == *'hidden'* ]]
+  [[ "$result" == *'.harness'* ]]
+}

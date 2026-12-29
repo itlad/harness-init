@@ -62,6 +62,8 @@ for a in "$@"; do
 done
 [ "$AGENT" = "__next__" ] && { echo "✗ --agent 需要指定智能体名称（用 --list-agents 查看支持的智能体）"; exit 1; }
 [ "$MULTI_DEPTH" = "__next_depth__" ] && { echo "✗ --multi-depth 需要指定一个数字"; exit 1; }
+# 验证 --multi-depth 的值是正整数
+[[ "$MULTI_DEPTH" =~ ^[1-9][0-9]*$ ]] || { echo "✗ --multi-depth 需要一个正整数（1-99），不支持: ${MULTI_DEPTH}"; exit 1; }
 
 [ -n "$TARGET" ] || { TARGET="$PWD"; echo "· 未指定目录，默认以当前目录为目标：$TARGET"; }
 mkdir -p "$TARGET"; TARGET="$(cd "$TARGET" && pwd)"
@@ -100,10 +102,10 @@ gen_windows_launcher "$H/scripts" "git-worktree"
 
 # ── 2) 生成需定制骨架 ──
 
-# 入口文件
-gen_if_absent "$ENTRY_FILE" "$TARGET/$ENTRY_FILE" < <(gen_entry_content)
+# 入口文件（按智能体类型分发到对应的内容生成器）
+gen_if_absent "$ENTRY_FILE" "$TARGET/$ENTRY_FILE" < <(gen_entry_for_agent "$AGENT")
 
-# AGENTS.md 兜底
+# AGENTS.md 兜底（始终使用 Markdown 格式）
 if [ "$ENTRY_FILE" != "AGENTS.md" ]; then
   gen_if_absent "AGENTS.md" "$TARGET/AGENTS.md" < <(gen_entry_content)
 fi

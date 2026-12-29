@@ -54,11 +54,22 @@ brew install bash
 bash scripts/harness init --multi --multi-depth 4
 ```
 
+### 智能体检测为 generic（未识别到当前 AI 工具）
+
+**症状**：运行 `harness init` 后生成的入口文件为 `AGENTS.md`，而非当前 AI 工具对应的专属入口文件（如 Claude Code 应生成 `CLAUDE.md`）。
+
+**原因**：脚本自动检测依赖环境变量、已有配置目录和进程树，当这些信号均缺失时回退到 `generic`。
+
+**解决**：
+1. **推荐**：在 AI 会话中触发初始化，AI 会自识别并自动传入 `--agent` 参数
+2. **手动指定**：`bash scripts/harness init --agent codebuddy`
+3. **查看列表**：`bash scripts/harness init --list-agents`
+
 ### 初始化后 AI 没有自动填充 registry
 
 **症状**：运行 `harness init` 后，`registry.yaml` 中仍是 `<占位符>`。
 
-**解决**：脚本只建骨架，填充由 AI 执行。在 AI 会话中说「初始化 harness」或「填充 harness 信息」即可触发 AI 按 SKILL.md 步骤扫描填充。
+**解决**：脚本只建骨架，填充由 AI 执行。在 AI 会话中说「初始化 harness」或「填充 harness 信息」触发 AI 扫描填充。
 
 ### 已有入口文件的冲突
 

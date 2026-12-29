@@ -49,35 +49,29 @@ magenta() { printf "%s" "${C_MAGENTA}$*${C_RESET}"; }
 white()   { printf "%s" "${C_WHITE}$*${C_RESET}"; }
 bold()    { printf "%s" "${C_BOLD}$*${C_RESET}"; }
 
-# ── 智能体定义（16 种）─────────────────────────────────────────
-# 每个智能体：入口文件名 + 检测方式
+# ── 智能体统一注册表（17 个条目：16 具名 + 1 通用兜底）──────────
+# 这是智能体信息的「Single Source of Truth」。
+# 新增智能体时按以下清单同步修改：
+#   1. ALL_NAMED_AGENTS 数组（本块）
+#   2. get_entry_file() case
+#   3. get_agent_env_pattern() case
+#   4. get_agent_config_dir() case
+#   5. get_agent_process_pattern() case
+#   6. get_agent_display_name() case
+#   7. get_agent_content_type() case
+#   8. get_agent_from_entry() case（反向映射，独立维护入口文件名→智能体）
+#   9. references/agents.md 完整列表
 
-HARNESS_VERSION="${HARNESS_VERSION:-1.0.0}"
+HARNESS_VERSION="${HARNESS_VERSION:-1.1.0}"
 
-# 列出所有支持的智能体
-list_agents() {
-  echo "支持的 AI 智能体（--agent <名称>）："
-  echo
-  printf "  %-16s → %s\n" "claude-code" "CLAUDE.md"
-  printf "  %-16s → %s\n" "codex"       "AGENTS.md"
-  printf "  %-16s → %s\n" "cursor"      ".cursorrules"
-  printf "  %-16s → %s\n" "qoder"       "QODER.md"
-  printf "  %-16s → %s\n" "codebuddy"   "CODEBUDDY.md"
-  printf "  %-16s → %s\n" "copilot"     ".github/copilot-instructions.md"
-  printf "  %-16s → %s\n" "windsurf"    ".windsurfrules"
-  printf "  %-16s → %s\n" "cline"       ".clinerules"
-  printf "  %-16s → %s\n" "aider"       "CONVENTIONS.md"
-  printf "  %-16s → %s\n" "continue"    ".continuerc.json"
-  printf "  %-16s → %s\n" "cody"        ".cody/rules.md"
-  printf "  %-16s → %s\n" "trae"        "TRAE.md"
-  printf "  %-16s → %s\n" "amazon-q"    ".amazonq/rules.md"
-  printf "  %-16s → %s\n" "gemini"      ".gemini/rules.md"
-  printf "  %-16s → %s\n" "augment"     ".augment/rules.md"
-  printf "  %-16s → %s\n" "replit"      ".replit"
-  printf "  %-16s → %s\n" "generic"     "AGENTS.md（通用兜底）"
-  echo
-  echo "不带 --agent 时自动检测当前环境。"
-}
+# 所有具名智能体键值（不含 generic——generic 由 is_valid_agent 单独处理）
+# 完整对照表见 references/agents.md，便于交叉维护
+ALL_NAMED_AGENTS=(
+  claude-code codebuddy cursor windsurf qoder cline aider trae codex
+  copilot cody amazon-q gemini augment continue replit
+)
+
+# ── 智能体属性 dispatch 函数（从 ALL_NAMED_AGENTS 驱动的 case 分派）──
 
 # 智能体 → 入口文件名
 get_entry_file() {
@@ -102,8 +96,110 @@ get_entry_file() {
   esac
 }
 
-# 入口文件 → 智能体名（反向映射，用于 status.sh 等场景）
+# 智能体 → 环境变量匹配模式（用于 detect_agent step 1；^ 锚定到行首=只匹配变量名）
+get_agent_env_pattern() {
+  case "$1" in
+    claude-code) echo '^CLAUDE_CODE' ;;
+    codex)       echo '^CODEX\|^OPENAI_CODEX' ;;
+    cursor)      echo '^CURSOR' ;;
+    qoder)       echo '^QODER' ;;
+    codebuddy)   echo '^CODEBUDDY' ;;
+    copilot)     echo '^COPILOT' ;;
+    windsurf)    echo '^WINDSURF' ;;
+    cline)       echo '^CLINE' ;;
+    aider)       echo '^AIDER' ;;
+    continue)    echo '^CONTINUE' ;;
+    cody)        echo '^CODY\|^SOURCEGRAPH' ;;
+    trae)        echo '^TRAE' ;;
+    amazon-q)    echo '^AMAZON_Q\|^AWS_CODEWHISPERER' ;;
+    gemini)      echo '^GEMINI' ;;
+    augment)     echo '^AUGMENT' ;;
+    replit)      echo '^REPLIT' ;;
+    *)           echo '' ;;
+  esac
+}
+
+# 智能体 → 配置目录名（用于 detect_agent step 2-3）
+get_agent_config_dir() {
+  case "$1" in
+    claude-code) echo '.claude' ;;
+    codex)       echo '.codex' ;;
+    cursor)      echo '.cursor' ;;
+    qoder)       echo '.qoder' ;;
+    codebuddy)   echo '.codebuddy' ;;
+    copilot)     echo '' ;;  # 特例：检查 .github + copilot-instructions.md
+    windsurf)    echo '.windsurf' ;;
+    cline)       echo '.cline' ;;
+    aider)       echo '.aider' ;;
+    continue)    echo '.continue' ;;
+    cody)        echo '.cody' ;;
+    trae)        echo '.trae' ;;
+    amazon-q)    echo '.amazonq' ;;
+    gemini)      echo '.gemini' ;;
+    augment)     echo '.augment' ;;
+    replit)      echo '.replit' ;;
+    *)           echo '' ;;
+  esac
+}
+
+# 智能体 → 进程名匹配模式（用于 detect_agent step 3.5）
+get_agent_process_pattern() {
+  case "$1" in
+    claude-code) echo '*claude*' ;;
+    codex)       echo '*codex*' ;;
+    cursor)      echo '*cursor*' ;;
+    qoder)       echo '*qoder*' ;;
+    codebuddy)   echo '*codebuddy*' ;;
+    copilot)     echo '*copilot*' ;;
+    windsurf)    echo '*windsurf*' ;;
+    cline)       echo '*cline*' ;;
+    aider)       echo '*aider*' ;;
+    continue)    echo '*continue*' ;;
+    cody)        echo '*cody*' ;;
+    trae)        echo '*trae*' ;;
+    amazon-q)    echo '*amazon*' ;;
+    gemini)      echo '*gemini*' ;;
+    augment)     echo '*augment*' ;;
+    replit)      echo '*replit*' ;;
+    *)           echo '' ;;
+  esac
+}
+
+# 智能体 → 显示名称
+get_agent_display_name() {
+  case "$1" in
+    claude-code) echo 'Claude Code' ;;
+    codex)       echo 'Codex (OpenAI)' ;;
+    cursor)      echo 'Cursor' ;;
+    qoder)       echo 'Qoder' ;;
+    codebuddy)   echo 'CodeBuddy' ;;
+    copilot)     echo 'GitHub Copilot' ;;
+    windsurf)    echo 'Windsurf' ;;
+    cline)       echo 'Cline' ;;
+    aider)       echo 'Aider' ;;
+    continue)    echo 'Continue' ;;
+    cody)        echo 'Cody (Sourcegraph)' ;;
+    trae)        echo 'Trae (ByteDance)' ;;
+    amazon-q)    echo 'Amazon Q Developer' ;;
+    gemini)      echo 'Gemini Code Assist' ;;
+    augment)     echo 'Augment Code' ;;
+    replit)      echo 'Replit' ;;
+    *)           echo "$1" ;;
+  esac
+}
+
+# 智能体 → 入口内容类型（markdown | json | toml）
+get_agent_content_type() {
+  case "$1" in
+    continue) echo 'json' ;;
+    replit)   echo 'toml' ;;
+    *)        echo 'markdown' ;;
+  esac
+}
+
+# 入口文件 → 智能体名（反向映射，用于 status.sh / validate.sh 等场景）
 # $1: 入口文件名，$2 (可选): 项目根目录路径（用于区分 Codex vs generic）
+# ⚠ 此函数独立维护——key 是文件名而非智能体键值，无法从 ALL_NAMED_AGENTS 派生
 get_agent_from_entry() {
   case "$1" in
     CLAUDE.md)                         echo "claude-code" ;;
@@ -133,136 +229,113 @@ get_agent_from_entry() {
   esac
 }
 
-# 所有已知的入口文件模式（用于 status.sh / doctor.sh 检测）
-get_all_entry_patterns() {
-  echo "CLAUDE.md AGENTS.md .cursorrules .windsurfrules .clinerules CONVENTIONS.md QODER.md CODEBUDDY.md TRAE.md .continuerc.json .replit"
+# ── 派生函数（从上述 dispatch 派生，不维护独立数据）─────────────
+
+# 列出所有支持的智能体（由 ALL_NAMED_AGENTS + dispatch 派生）
+list_agents() {
+  local ag entry disp
+  echo "支持的 AI 智能体（--agent <名称>）："
+  echo
+  for ag in "${ALL_NAMED_AGENTS[@]}"; do
+    entry="$(get_entry_file "$ag")"
+    disp="$(get_agent_display_name "$ag")"
+    printf "  %-16s → %-35s (%s)\n" "$ag" "$entry" "$disp"
+  done
+  printf "  %-16s → %-35s (%s)\n" "generic" "AGENTS.md" "通用兜底"
+  echo
+  echo "不带 --agent 时自动检测当前环境。"
 }
 
-# 所有已知的目录形态入口模式
-get_all_dir_entry_patterns() {
-  echo ".github/copilot-instructions.md .cody/rules.md .amazonq/rules.md .gemini/rules.md .augment/rules.md"
-}
-
-# 验证智能体名称是否合法
+# 验证智能体名称是否合法（由 ALL_NAMED_AGENTS + generic 派生）
 is_valid_agent() {
-  case "$1" in
-    claude-code|codex|cursor|qoder|codebuddy|copilot|windsurf|cline|aider|continue|cody|trae|amazon-q|gemini|augment|replit|generic) return 0 ;;
-    *) return 1 ;;
-  esac
+  local ag
+  [ "$1" = "generic" ] && return 0
+  for ag in "${ALL_NAMED_AGENTS[@]}"; do
+    [ "$ag" = "$1" ] && return 0
+  done
+  return 1
+}
+
+# 所有已知的入口文件模式（由 get_entry_file 派生）
+get_all_entry_patterns() {
+  local ag entry
+  for ag in "${ALL_NAMED_AGENTS[@]}"; do
+    entry="$(get_entry_file "$ag")"
+    case "$entry" in */*) ;; *) printf '%s ' "$entry" ;; esac
+  done
+  # codex 的入口恰为 AGENTS.md，已在上方循环覆盖，无需额外追加
+  echo
+}
+
+# 所有已知的目录形态入口模式（由 get_entry_file 派生）
+get_all_dir_entry_patterns() {
+  local ag entry
+  for ag in "${ALL_NAMED_AGENTS[@]}"; do
+    entry="$(get_entry_file "$ag")"
+    case "$entry" in */*) printf '%s ' "$entry" ;; *) ;; esac
+  done
+}
+
+# ── 智能体检测 ──────────────────────────────────────────────
+
+# Internal: 在指定路径前缀下检测所有智能体的配置目录和入口文件
+# $1: 路径前缀（如 "$target/" 或 "" 表示 cwd）
+# 返回 0 时输出智能体名
+_check_agent_dirs_and_files() {
+  local base="$1"
+  local ag dir entry
+
+  for ag in "${ALL_NAMED_AGENTS[@]}"; do
+    dir="$(get_agent_config_dir "$ag")"
+    # 目录检测
+    if [ -n "$dir" ] && [ -d "${base}${dir}" ]; then
+      echo "$ag"; return 0
+    fi
+    # 入口文件检测
+    entry="$(get_entry_file "$ag")"
+    [ -n "$entry" ] && [ -f "${base}${entry}" ] && { echo "$ag"; return 0; }
+  done
+
+  # copilot 特殊处理：.github 目录 + copilot-instructions.md 文件双重检查
+  if [ -d "${base}.github" ] && [ -f "${base}.github/copilot-instructions.md" ]; then
+    echo "copilot"; return 0
+  fi
+
+  return 1
 }
 
 # 自动检测当前 AI 编码智能体
 # 返回智能体名称（claude-code / cursor / ... / generic）
 detect_agent() {
   local target="${1:-}"
+  local ag pattern
 
   # 1) 环境变量特征匹配（^ 锚定到行首 = 只匹配变量名，避免误判变量值）
   #    ⚠ 禁止模糊匹配：ANTHROPIC_API_KEY 是 API 密钥不是智能体标识，GOOGLE_CLOUD 是
   #       GCP 平台变量不是 Gemini 标识——这些都不应出现在 agent 检测中。
-  if env | grep -qi '^CLAUDE_CODE';           then echo "claude-code"; return 0; fi
-  if env | grep -qi '^CURSOR';                then echo "cursor";      return 0; fi
-  if env | grep -qi '^CODEX\|^OPENAI_CODEX';  then echo "codex";       return 0; fi
-  if env | grep -qi '^WINDSURF';              then echo "windsurf";    return 0; fi
-  if env | grep -qi '^CODEBUDDY';             then echo "codebuddy";   return 0; fi
-  if env | grep -qi '^QODER';                 then echo "qoder";       return 0; fi
-  if env | grep -qi '^COPILOT';               then echo "copilot";     return 0; fi
-  if env | grep -qi '^CLINE';                 then echo "cline";       return 0; fi
-  if env | grep -qi '^AIDER';                 then echo "aider";       return 0; fi
-  if env | grep -qi '^CONTINUE';              then echo "continue";    return 0; fi
-  if env | grep -qi '^CODY\|^SOURCEGRAPH';    then echo "cody";        return 0; fi
-  if env | grep -qi '^TRAE';                  then echo "trae";        return 0; fi
-  if env | grep -qi '^AMAZON_Q\|^AWS_CODEWHISPERER'; then echo "amazon-q"; return 0; fi
-  if env | grep -qi '^GEMINI';                then echo "gemini";      return 0; fi
-  if env | grep -qi '^AUGMENT';               then echo "augment";     return 0; fi
-  if env | grep -qi '^REPLIT';                then echo "replit";      return 0; fi
+  for ag in "${ALL_NAMED_AGENTS[@]}"; do
+    pattern="$(get_agent_env_pattern "$ag")"
+    [ -n "$pattern" ] && env | grep -qi "$pattern" && { echo "$ag"; return 0; }
+  done
 
-  # 2) 目标项目已有智能体配置目录（如果提供了 target）
+  # 2) 目标项目已有智能体配置目录 / 入口文件
   if [ -n "$target" ]; then
-    if [ -d "$target/.claude" ];    then echo "claude-code"; return 0; fi
-    if [ -d "$target/.cursor" ];    then echo "cursor";      return 0; fi
-    if [ -d "$target/.codex" ];     then echo "codex";       return 0; fi
-    if [ -d "$target/.codebuddy" ]; then echo "codebuddy";   return 0; fi
-    if [ -d "$target/.windsurf" ];  then echo "windsurf";    return 0; fi
-    if [ -d "$target/.qoder" ];     then echo "qoder";       return 0; fi
-    if [ -d "$target/.cline" ];     then echo "cline";       return 0; fi
-    if [ -d "$target/.aider" ];     then echo "aider";       return 0; fi
-    if [ -d "$target/.continue" ];  then echo "continue";    return 0; fi
-    if [ -d "$target/.cody" ];      then echo "cody";        return 0; fi
-    if [ -d "$target/.trae" ];      then echo "trae";        return 0; fi
-    if [ -d "$target/.amazonq" ];   then echo "amazon-q";    return 0; fi
-    if [ -d "$target/.gemini" ];    then echo "gemini";      return 0; fi
-    if [ -d "$target/.augment" ];   then echo "augment";     return 0; fi
-    if [ -d "$target/.replit" ];    then echo "replit";      return 0; fi
-    # 检测已有入口文件（有些项目只创建入口文件，没有配置目录）
-    if [ -f "$target/CLAUDE.md" ];       then echo "claude-code"; return 0; fi
-    if [ -f "$target/.cursorrules" ];    then echo "cursor";      return 0; fi
-    if [ -f "$target/.windsurfrules" ];  then echo "windsurf";    return 0; fi
-    if [ -f "$target/.clinerules" ];     then echo "cline";       return 0; fi
-    if [ -f "$target/CONVENTIONS.md" ];  then echo "aider";       return 0; fi
-    if [ -f "$target/QODER.md" ];        then echo "qoder";       return 0; fi
-    if [ -f "$target/CODEBUDDY.md" ];    then echo "codebuddy";   return 0; fi
-    if [ -f "$target/TRAE.md" ];         then echo "trae";        return 0; fi
-    if [ -f "$target/.continuerc.json" ];then echo "continue";    return 0; fi
-    if [ -f "$target/.replit" ];         then echo "replit";      return 0; fi
-    if [ -d "$target/.github" ] && [ -f "$target/.github/copilot-instructions.md" ]; then
-      echo "copilot"; return 0
-    fi
+    _check_agent_dirs_and_files "$target/" && return 0
   fi
 
   # 3) 当前工作目录已有智能体配置
-  if [ -d ".claude" ];    then echo "claude-code"; return 0; fi
-  if [ -d ".cursor" ];    then echo "cursor";      return 0; fi
-  if [ -d ".codex" ];     then echo "codex";       return 0; fi
-  if [ -d ".codebuddy" ]; then echo "codebuddy";   return 0; fi
-  if [ -d ".windsurf" ];  then echo "windsurf";    return 0; fi
-  if [ -d ".qoder" ];     then echo "qoder";       return 0; fi
-  if [ -d ".cline" ];     then echo "cline";       return 0; fi
-  if [ -d ".aider" ];     then echo "aider";       return 0; fi
-  if [ -d ".continue" ];  then echo "continue";    return 0; fi
-  if [ -d ".cody" ];      then echo "cody";        return 0; fi
-  if [ -d ".trae" ];      then echo "trae";        return 0; fi
-  if [ -d ".amazonq" ];   then echo "amazon-q";    return 0; fi
-  if [ -d ".gemini" ];    then echo "gemini";      return 0; fi
-  if [ -d ".augment" ];   then echo "augment";     return 0; fi
-  if [ -d ".replit" ];    then echo "replit";      return 0; fi
-  if [ -d ".github" ] && [ -f ".github/copilot-instructions.md" ]; then
-    echo "copilot"; return 0
-  fi
-  # 检测已有入口文件（有些项目只创建入口文件，没有配置目录）
-  if [ -f "CLAUDE.md" ];       then echo "claude-code"; return 0; fi
-  if [ -f ".cursorrules" ];    then echo "cursor";      return 0; fi
-  if [ -f ".windsurfrules" ];  then echo "windsurf";    return 0; fi
-  if [ -f ".clinerules" ];     then echo "cline";       return 0; fi
-  if [ -f "CONVENTIONS.md" ];  then echo "aider";       return 0; fi
-  if [ -f "QODER.md" ];        then echo "qoder";       return 0; fi
-  if [ -f "CODEBUDDY.md" ];    then echo "codebuddy";   return 0; fi
-  if [ -f "TRAE.md" ];         then echo "trae";        return 0; fi
-  if [ -f ".continuerc.json" ];then echo "continue";    return 0; fi
-  if [ -f ".replit" ];         then echo "replit";      return 0; fi
+  _check_agent_dirs_and_files "" && return 0
 
   # 3.5) 当前进程树检测（检查父进程/调用链中是否有已知 AI 工具）
-  # ppid 链：对 bash/sh 脚本，$PPID 是调用脚本的进程；对直接调用，$$ 是当前进程
   local _ppid="$PPID"
   local _pname=""
-  # 向上遍历最多 5 层父进程
+  local _ppattern=""
   for _ in 1 2 3 4 5; do
     _pname="$(ps -o comm= -p "$_ppid" 2>/dev/null || true)"
-    case "$_pname" in
-      *claude*)      echo "claude-code"; return 0 ;;
-      *codebuddy*)   echo "codebuddy";   return 0 ;;
-      *cursor*)      echo "cursor";      return 0 ;;
-      *windsurf*)    echo "windsurf";    return 0 ;;
-      *qoder*)       echo "qoder";       return 0 ;;
-      *cline*)       echo "cline";       return 0 ;;
-      *aider*)       echo "aider";       return 0 ;;
-      *continue*)    echo "continue";    return 0 ;;
-      *copilot*)     echo "copilot";     return 0 ;;
-      *cody*)        echo "cody";        return 0 ;;
-      *trae*)        echo "trae";        return 0 ;;
-      *gemini*)      echo "gemini";      return 0 ;;
-      *augment*)     echo "augment";     return 0 ;;
-      *replit*)      echo "replit";      return 0 ;;
-    esac
+    for ag in "${ALL_NAMED_AGENTS[@]}"; do
+      _ppattern="$(get_agent_process_pattern "$ag")"
+      [ -n "$_ppattern" ] && eval "case \"\$_pname\" in $_ppattern) echo \"\$ag\"; return 0 ;; esac"
+    done
     _ppid="$(ps -o ppid= -p "$_ppid" 2>/dev/null || true)"
     [ -n "$_ppid" ] && [ "$_ppid" -gt 1 ] || break
   done
@@ -303,9 +376,9 @@ gen_entry_content() {
 1. 先读 \`.harness/progress.md\` —— 当前状态、进行中任务、下一步。
 2. 定位开发单元：读 \`.harness/config/registry.yaml\`（项目类型/语言/框架/入口/依赖）。
 3. 了解架构：读 \`.harness/knowledge/architecture.md\`（拓扑/通讯方式/典型链路/版本特例）。
-4. 遵循规范：先读 \`standards/team-standard.md\` §0 了解项目技术栈与规范基线；
-   单单元开发遵循 §1-§11；跨单元需求按 \`standards/ai-workflow.md\` 推进；
-   涉及 git 分支/并行开发先看 \`standards/git-worktree.md\`。
+4. 遵循规范：先读 \`.harness/standards/team-standard.md\` §0 了解项目技术栈与规范基线；
+   单单元开发遵循 §1-§11；跨单元需求按 \`.harness/standards/ai-workflow.md\` 推进；
+   涉及 git 分支/并行开发先看 \`.harness/standards/git-worktree.md\`。
 
 ## 处理需求
 
@@ -328,6 +401,61 @@ gen_entry_content() {
 - 不做超出需求原文的扩展与重构；遗留版本、非标准结构单元改动前先看特例清单
   （\`team-standard.md\` §9 和 \`knowledge/architecture.md\` 版本特例）。
 ENTRYEOF
+}
+
+# ── Continue (.continuerc.json) 专用 JSON 入口内容 ────────────
+
+gen_entry_content_json() {
+  local proj_name="${1:-<项目名>}"
+  # 生成合法的 .continuerc.json（Continue 配置格式）
+  cat <<JSONEOF
+{
+  "name": "${proj_name}",
+  "version": "1.0.0",
+  "systemMessage": "${proj_name} 统一工作区 —— 见 .harness/ 下的 progress.md、registry.yaml 与 standards/ 规范。\\n\\n开始工作前先读 .harness/progress.md，定位开发单元读 .harness/config/registry.yaml，了解架构读 .harness/knowledge/architecture.md，遵循规范读 .harness/standards/team-standard.md。\\n\\n需求按「创建→分析→审阅→实现→测试→提交→归档」七阶段推进，触发语见 .harness/standards/ai-workflow.md §1.5。\\n\\n常用命令（AI 初始化后替换为实际命令）：\\n- 构建：<npm run build / mvn compile / go build / ...>\\n- 测试：<npm test / mvn test / go test ./... / ...>\\n- 启动：<npm run dev / mvn spring-boot:run / go run . / ...>\\n- 代码检查：<npm run lint / mvn checkstyle:check / golangci-lint run / ...>",
+  "slashCommands": [
+    {
+      "name": "progress",
+      "description": "Read .harness/progress.md for current project status"
+    }
+  ]
+}
+JSONEOF
+}
+
+# ── Replit (.replit) 专用 TOML 入口内容 ────────────────────────
+
+gen_entry_content_toml() {
+  local proj_name="${1:-<项目名>}"
+  cat <<TOMLEOF
+# ${proj_name} 统一工作区
+# AI 入口（Replit 格式）—— 完整工程约束见 .harness/ 目录
+#
+# 开始工作前（必读）：
+# 1. 先读 .harness/progress.md —— 当前状态、进行中任务、下一步
+# 2. 定位开发单元：读 .harness/config/registry.yaml
+# 3. 了解架构：读 .harness/knowledge/architecture.md
+# 4. 遵循规范：.harness/standards/team-standard.md + .harness/standards/ai-workflow.md
+#
+# 需求按「创建→分析→审阅→实现→测试→提交→归档」七阶段推进
+# 常用命令（AI 初始化后替换）：
+#   build = "<npm run build / mvn compile / go build / ...>"
+#   test  = "<npm test / mvn test / go test ./... / ...>"
+#   run   = "<npm run dev / mvn spring-boot:run / go run . / ...>"
+
+hidden = [".harness/"]
+TOMLEOF
+}
+
+# 按智能体分发生成对应的入口文件内容
+# 用法：gen_entry_for_agent <agent_key> [project_name]
+gen_entry_for_agent() {
+  local agent="${1:-generic}" proj_name="${2:-}"
+  case "$(get_agent_content_type "$agent")" in
+    json) gen_entry_content_json "$proj_name" ;;
+    toml) gen_entry_content_toml "$proj_name" ;;
+    *)    gen_entry_content "$proj_name" ;;
+  esac
 }
 
 # ── 统一的 harness-usage.md 内容 ─────────────────────────────

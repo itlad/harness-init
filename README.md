@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  🎯 <strong>语言无关</strong>：自动识别 8 种语言生态 · 🤖 <strong>智能体无关</strong>：支持 16 种 AI 编码智能体 + 1 个通用兜底
+  🎯 <strong>语言无关</strong>：自动识别 9 种语言生态 · 🤖 <strong>智能体无关</strong>：支持 16 种 AI 编码智能体 + 1 个通用兜底
 </p>
 
 <p align="center">
@@ -36,7 +36,7 @@
 |--------|--------|
 | 每次新项目手动写入口文件 | 自动检测智能体，生成对应入口文件 |
 | AI 开发流程靠口头约定 | 七阶段流程固化在 `.harness/standards/` |
-| 只适配一种语言/框架 | 自动识别 8 种生态，后端/前端/全栈通吃 |
+| 只适配一种语言/框架 | 自动识别 9 种生态，后端/前端/全栈通吃 |
 | 多个需求并行容易冲突 | worktree 机制，需求间天然隔离 |
 | 编码规范从旧项目拷贝或从头写 | AI 匹配语言社区基线，自动生成专属规范 |
 
@@ -161,7 +161,7 @@ bash scripts/harness uninstall       # 安全卸载（默认预览，--force 执
 
 ```
 <你的项目>/
-├── CLAUDE.md                          ← AI 入口（七阶段触发语 + 项目总览）
+├── <AI 入口文件>                    ← 依智能体自动检测（如 CLAUDE.md / .cursorrules / CODEBUDDY.md …）
 ├── AGENTS.md                          ← 跨平台兜底入口
 └── .harness/
     ├── progress.md                    ← 活文档：进度/待办

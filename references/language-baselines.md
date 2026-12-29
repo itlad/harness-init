@@ -2,7 +2,7 @@
 
 AI 初始化项目时，根据检测到的语言/框架/构建系统，从以下映射表选取对应的规范基线、常用命令、命名示例和标准目录结构。
 
-> 由 `SKILL.md` §4.2 引用，减少 SKILL.md 的上下文体积。
+> 由 `SKILL.md` 的「智能定制 `team-standard.md`」步骤引用，以减少 `SKILL.md` 的上下文体积。
 
 ## 语言 → 规范基线
 
@@ -70,6 +70,38 @@ AI 初始化项目时，根据检测到的语言/框架/构建系统，从以下
 | 函数 | `get_user`、`create_order` | snake_case |
 | 常量 | `MAX_RETRIES`、`DEFAULT_PORT` | UPPER_SNAKE_CASE |
 | crate | `user_service`、`order_api` | snake_case |
+
+### Ruby
+| 类型 | 示例 | 风格 |
+|------|------|------|
+| 类/模块 | `UserService`、`OrderRepository` | PascalCase |
+| 方法 | `find_by_id`、`create_order` | snake_case |
+| 常量 | `MAX_RETRIES`、`DEFAULT_PORT` | UPPER_SNAKE_CASE |
+| 文件名 | `user_service.rb`、`order_repository.rb` | snake_case |
+
+### C#
+| 类型 | 示例 | 风格 |
+|------|------|------|
+| 类/接口 | `UserService`、`IOrderRepository` | PascalCase（接口加 `I` 前缀） |
+| 方法 | `GetById`、`CreateOrderAsync` | PascalCase |
+| 常量 | `MaxRetries`、`DefaultTimeout` | PascalCase |
+| 命名空间 | `Company.Project.Services` | PascalCase 点分隔 |
+
+### C / C++
+| 类型 | 示例 | 风格 |
+|------|------|------|
+| 函数 | `get_user_by_id`、`create_order` | snake_case |
+| 类型/类 | `UserService`、`OrderRepository` | PascalCase |
+| 常量/宏 | `MAX_RETRIES`、`DEFAULT_PORT` | UPPER_SNAKE_CASE |
+| 文件名 | `user_service.h`、`order_repo.cpp` | snake_case |
+
+### Elixir
+| 类型 | 示例 | 风格 |
+|------|------|------|
+| 模块 | `UserService`、`OrderRepository` | PascalCase |
+| 函数 | `get_user_by_id`、`create_order` | snake_case |
+| 原子 | `:ok`、`:error`、`:not_found` | snake_case |
+| 文件名 | `user_service.ex`、`order_repo.ex` | snake_case |
 
 ## 框架 → 标准目录结构
 

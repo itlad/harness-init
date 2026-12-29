@@ -300,8 +300,8 @@ do_update_entry() {
   fi
 
   mkdir -p "$(dirname "$full")" 2>/dev/null || true
-  # 使用公共库的统一入口模板
-  gen_entry_content > "$full"
+  # 按智能体类型分发对应的入口内容
+  gen_entry_for_agent "${AGENT:-generic}" > "$full"
   if [ -e "$full" ]; then
     echo "  $(green '✓') ${C_GREEN}${ef}${C_RESET} ${label}"
     NEW_AGENT_FILES=$((NEW_AGENT_FILES + 1))

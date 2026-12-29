@@ -33,6 +33,9 @@
    ```bash
    # 运行测试
    bats tests/
+
+   # 校验 SKILL.md 符合 Agent Skills 开放标准
+   skills-ref validate .
    ```
 4. 提交 PR，关联对应 Issue
 
