@@ -334,7 +334,7 @@ detect_agent() {
     _pname="$(ps -o comm= -p "$_ppid" 2>/dev/null || true)"
     for ag in "${ALL_NAMED_AGENTS[@]}"; do
       _ppattern="$(get_agent_process_pattern "$ag")"
-      [ -n "$_ppattern" ] && eval "case \"\$_pname\" in $_ppattern) echo \"\$ag\"; return 0 ;; esac"
+      [ -n "$_ppattern" ] && [[ "$_pname" == $_ppattern ]] && { echo "$ag"; return 0; }
     done
     _ppid="$(ps -o ppid= -p "$_ppid" 2>/dev/null || true)"
     [ -n "$_ppid" ] && [ "$_ppid" -gt 1 ] || break
